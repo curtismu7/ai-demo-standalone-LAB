@@ -44,6 +44,7 @@ export default function App() {
   const [story, setStory] = useState(null);
   const [error, setError] = useState(null);
   const [route, setRoute] = useState(hashRoute().route);
+  const [lastRun, setLastRun] = useState(null); // the use-cases page's last run; the diagram shows its hops in the expanded boxes
   const [requested, setRequested] = useState(() => hashRoute().scenario || scenarioFor(handoff));
   // Back from a hand-off: open the Use Cases page with the returned use case preselected
   // (the launcher shows its chip; the visitor has already seen the run once).
@@ -107,11 +108,11 @@ export default function App() {
               </aside>
             )}
             {route === "dashboard" && <DashboardPage story={story} requestedUc={route === "dashboard" && requested && /^UC/.test(requested) ? requested : null} />}
-            {route === "use-cases" && <UseCasesPage story={story} resetSignal={resetSignal} requestedId={requested} onSelect={pickScenario} onRunHere={runHere} />}{route === "guide" && <GuidePage story={story} resetSignal={resetSignal} />}
+            {route === "use-cases" && <UseCasesPage story={story} resetSignal={resetSignal} requestedId={requested} onSelect={pickScenario} onRunHere={runHere} onRun={setLastRun} />}{route === "guide" && <GuidePage story={story} resetSignal={resetSignal} lastRun={lastRun} />}
             {route === "observability" && <ObservabilityPage />}
             {route === "welcome" && <WelcomePage />}
             {route === "airline" && <AirlinePage />}
-            {route === DIAGRAM_ROUTE && <DiagramRoute resetSignal={resetSignal} />}
+            {route === DIAGRAM_ROUTE && <DiagramRoute resetSignal={resetSignal} lastRun={lastRun} />}
           </>
         )}
       </main>
@@ -126,22 +127,22 @@ function DashboardPage({ story }) {
 }
 
 // The Guide page: the diagram view plus the talk track, under one h1.
-function GuidePage({ story, resetSignal }) {
+function GuidePage({ story, resetSignal, lastRun }) {
   return (
     <>
       <h1>Guide</h1>
-      <DiagramTab resetSignal={resetSignal} />
+      <DiagramTab resetSignal={resetSignal} run={lastRun} />
       <TalkTrack talk={story.talkTrack} />
     </>
   );
 }
 
 // The stage-1 diagram tab keeps its own view under #/diagram so nothing is lost; the Guide page renders it too.
-function DiagramRoute({ resetSignal }) {
+function DiagramRoute({ resetSignal, lastRun }) {
   return (
     <>
       <h1>Diagram</h1>
-      <DiagramTab resetSignal={resetSignal} />
+      <DiagramTab resetSignal={resetSignal} run={lastRun} />
     </>
   );
 }

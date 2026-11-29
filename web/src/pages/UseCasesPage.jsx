@@ -6,7 +6,7 @@ import Launcher from "./Launcher.jsx";
 import { visible } from "../safeText";
 
 /** The use-cases page: the stage-1 catalog and run panel, moved unchanged in behaviour from the old Dashboard tab. */
-export default function UseCasesPage({ story, resetSignal, requestedId, onSelect, onRunHere }) {
+export default function UseCasesPage({ story, resetSignal, requestedId, onSelect, onRunHere, onRun = null }) {
   const [catalog, setCatalog] = useState(null);
   const [selectedUc, setSelectedUc] = useState(null);
   const selected = catalog ? (catalog.useCases.find((u) => u.id === (selectedUc?.id ?? selectedUc)) ?? null) : null;
@@ -17,7 +17,7 @@ export default function UseCasesPage({ story, resetSignal, requestedId, onSelect
     <div className="use-cases" data-testid="use-cases-page">
       <h1>Use cases</h1>
       <Launcher onRunHere={onRunHere} />
-      {story ? <PolicyGate story={story} resetSignal={resetSignal} requestedId={requestedId} onSelect={onSelect} /> : null}
+      {story ? <PolicyGate story={story} resetSignal={resetSignal} requestedId={requestedId} onSelect={onSelect} onRun={onRun} /> : null}
       {selected && <UseCaseDetail uc={selected} onClose={() => setSelectedUc(null)} />}
       {catalog && <CatalogList catalog={catalog} onSelect={(u) => setSelectedUc(u.id)} selectedUc={selectedUc?.id ?? selectedUc} />}
     </div>
