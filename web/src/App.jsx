@@ -36,7 +36,7 @@ const hashRoute = () => {
 // The Real-or-mock modal's lines (it replaced the simulation banner). Real here is limited: one live PingOne token exchange (the dashboard's Real panel) and,
 // when the owner has configured it, a real login (the account chip's Sign in, which works in either mode); the rest stays the mock engine.
 const MODE_LINES = {
-  mock: "Everything here is simulated: bookings, tokens and decisions come from this lab's mock engine and mock policy, and the assistant is scripted. Nothing calls a real airline, identity provider, gateway or tenant. Every value is a labelled demo value. The one exception is the optional Sign in, which appears only when the owner has configured a real login and says REAL.",
+  mock: "Everything here is simulated: bookings, tokens and decisions come from this lab's mock engine, and the assistant is scripted. Nothing calls a real airline, identity provider, gateway or tenant, except the optional Sign in once the owner has configured a real login. Every value is a labelled demo value.",
   real: "The dashboard's Real PingOne exchange panel sends one live token exchange to your PingOne, and the optional Sign in (when configured) logs in a real user. The policy engine, the directory, the OTP, the bookings, the run logs and the assistant stay simulated.",
 };
 

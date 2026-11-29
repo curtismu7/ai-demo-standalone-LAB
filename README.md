@@ -4,7 +4,7 @@ Tier: Demo.
 Repo: https://github.com/curtismu7/ai-demo-standalone-LAB
 Catalog id: D128. Port: 7810.
 
-A mock of the AI-DEMO2 dashboard as one standalone app. It carries the dashboard's whole use-case catalog (87 use cases in 8 tracks) and runs them against one mock policy decision point (PDP). Nothing calls a real identity provider, gateway or tenant: the PDP, the directory and every token are mock values, labelled as such.
+A mock of the AI-DEMO2 dashboard as one standalone app. It carries the dashboard's whole use-case catalog (87 use cases in 8 tracks) and runs them against one mock policy decision point (PDP). Unless the owner configures the optional Real exchange or Sign in, nothing calls a real identity provider, gateway or tenant: the PDP, the directory and every token are mock values, labelled as such.
 
 ## What it does today
 
