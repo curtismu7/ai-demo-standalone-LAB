@@ -67,9 +67,9 @@ describe("ShellBar", () => {
 });
 
 describe("Real-or-mock modal", () => {
-  it("opens on a MOCK modal that carries the simulated wording, with no old banner, and Got it closes it for the session", () => {
+  it("opens on a MOCK modal that carries the simulated wording, with no old banner, and Got it closes it for the session", async () => {
     const { unmount } = render(<App />);
-    const modal = screen.getByTestId("mode-modal");
+    const modal = await screen.findByTestId("mode-modal");
     expect(modal.dataset.mode).toBe("mock");
     expect(modal.textContent).toContain("MOCK");
     expect(modal.textContent).toContain("simulated");
@@ -82,24 +82,34 @@ describe("Real-or-mock modal", () => {
     expect(screen.queryByTestId("mode-modal")).toBeNull();
     unmount();
     render(<App />);
+    await waitFor(() => expect(getInfo).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
+  });
+
+  it("no modal when /api/info fails: the mode is not known, so neither word is shown", async () => {
+    getInfo.mockImplementationOnce(async () => { throw new Error("down"); });
+    render(<App />);
+    await waitFor(() => expect(getInfo).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByTestId("mode-modal")).toBeNull();
   });
 });
 
 describe("Real-or-mock modal in Real", () => {
-  it("says MOCK until /api/info answers, then REAL (the Real exchange is live, the rest stays simulated); Got it on MOCK does not hide REAL", async () => {
+  it("shows no modal until /api/info answers (no MOCK flash), then REAL (the Real exchange is live, the rest stays simulated)", async () => {
     let release;
     getInfo.mockImplementationOnce(() => new Promise((r) => { release = () => r({ mode: "real", realAvailable: true }); }));
     render(<App />);
-    expect(screen.getByTestId("mode-modal").dataset.mode).toBe("mock");
-    fireEvent.click(screen.getByTestId("mode-modal-ok"));
+    await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByTestId("mode-modal")).toBeNull();
     await act(async () => { release(); });
     await waitFor(() => expect(screen.getByTestId("mode-modal").dataset.mode).toBe("real"));
     const modal = screen.getByTestId("mode-modal");
     expect(modal.textContent).toContain("REAL");
     expect(modal.textContent).toContain("Real PingOne exchange");
-    expect(modal.textContent).toMatch(/policy engine, the directory, the OTP and the assistant stay simulated/);
+    expect(modal.textContent).toContain("optional Sign in");
+    expect(modal.textContent).toMatch(/policy engine, the directory, the OTP, the bookings, the run logs and the assistant stay simulated/);
   });
 
   it("switching Mock to Real in the same session shows the REAL modal", async () => {
@@ -107,7 +117,7 @@ describe("Real-or-mock modal in Real", () => {
     getInfo.mockImplementationOnce(async () => ({ mode: "mock", realAvailable: true }));
     modeResponses.push({ ok: true, status: 200, body: { source: "real" } });
     render(<App />);
-    fireEvent.click(screen.getByTestId("mode-modal-ok"));
+    fireEvent.click(await screen.findByTestId("mode-modal-ok"));
     await waitFor(() => expect(screen.getByTestId("mode-select").querySelector('option[value="real"]').disabled).toBe(false));
     await user.selectOptions(screen.getByTestId("mode-select"), "real");
     await waitFor(() => expect(screen.getByTestId("mode-modal").dataset.mode).toBe("real"));
@@ -117,7 +127,7 @@ describe("Real-or-mock modal in Real", () => {
     const user = userEvent.setup();
     getInfo.mockImplementationOnce(async () => ({ mode: "mock", realAvailable: true }));
     render(<App />);
-    fireEvent.click(screen.getByTestId("mode-modal-ok"));
+    fireEvent.click(await screen.findByTestId("mode-modal-ok"));
     await waitFor(() => expect(screen.getByTestId("mode-select").querySelector('option[value="real"]').disabled).toBe(false));
     await user.selectOptions(screen.getByTestId("mode-select"), "real");
     await waitFor(() => expect(screen.getByTestId("mode-select")).toHaveValue("mock"));

@@ -76,6 +76,8 @@ try {
     check((await page.getByTestId('mode-modal').count()) === 0, `${tag} Got it closes the modal`);
     await page.reload();
     await page.locator('header').first().waitFor();
+    await page.waitForLoadState('networkidle'); // the modal appears only once /api/info has answered
+    await page.waitForTimeout(500);
     check((await page.getByTestId('mode-modal').count()) === 0, `${tag} a same-session reload does not show the modal again`);
     check(await page.evaluate(() => document.querySelector('main')?.getAttribute('tabindex') !== null || !!document.querySelector('main')), `${tag} main is present`);
 

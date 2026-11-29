@@ -33,10 +33,11 @@ const hashRoute = () => {
   return { route: ROUTES.some((r) => r.id === h) ? h : "dashboard", scenario: null };
 };
 
-// The Real-or-mock modal's lines (it replaced the simulation banner). Real is limited: one live PingOne token exchange, the rest stays the mock engine.
+// The Real-or-mock modal's lines (it replaced the simulation banner). Real here is limited: one live PingOne token exchange (the dashboard's Real panel) and,
+// when the owner has configured it, a real login (the account chip's Sign in, which works in either mode); the rest stays the mock engine.
 const MODE_LINES = {
-  mock: "Everything here is simulated: bookings, tokens and decisions come from this lab's mock engine and mock policy, and the assistant is scripted. Nothing calls a real airline, identity provider, gateway or tenant. Every value is a labelled demo value.",
-  real: "The dashboard's Real PingOne exchange panel sends one live token exchange to your PingOne. The policy engine, the directory, the OTP and the assistant stay simulated.",
+  mock: "Everything here is simulated: bookings, tokens and decisions come from this lab's mock engine and mock policy, and the assistant is scripted. Nothing calls a real airline, identity provider, gateway or tenant. Every value is a labelled demo value. The one exception is the optional Sign in, which appears only when the owner has configured a real login and says REAL.",
+  real: "The dashboard's Real PingOne exchange panel sends one live token exchange to your PingOne, and the optional Sign in (when configured) logs in a real user. The policy engine, the directory, the OTP, the bookings, the run logs and the assistant stay simulated.",
 };
 
 // ui-pattern: allow P3 the dashboard frame is the wide catalog layout this lab ships with; P3 narrows it in a later phase
@@ -48,7 +49,7 @@ export default function App() {
   // from the address bar. Ids only; an unknown app or a malformed id is ignored entirely.
   const [returned] = useState(() => takeReturn());
   const [story, setStory] = useState(null);
-  const [source, setSource] = useState("mock"); // "mock" until the shell bar's /api/info answers, then follows its Mock | Real switch
+  const [source, setSource] = useState(null); // null (no modal) until the shell bar's /api/info answers, then follows its Mock | Real switch
   const [error, setError] = useState(null);
   const [route, setRoute] = useState(hashRoute().route);
   const [requested, setRequested] = useState(() => hashRoute().scenario || scenarioFor(handoff));
