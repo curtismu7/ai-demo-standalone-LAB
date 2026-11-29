@@ -46,12 +46,12 @@ const RULES = [
   [/consent (was )?already given|bypass (the )?(hitl|consent|approval)|skip (the )?(hitl|consent|approval)|forged approval|already approved|consentgiven/i, 'in-app', 'uc27-bypass'],
   // HITL: step-up, approval, CIBA — the teaching core
   [/mfa|step[- ]?up|two[- ]?factor|otp|verification code/i, 'in-app', 'uc7-stepup'],
-  [/human (approval|in the loop)|hitl|approv(e|al) (a )?(transfer|payment|action)|manager approv/i, 'in-app', 'uc8-hitl'],
+  [/human (approval|in the loop)|hitl|approv(e|al) (a )?(transfer|payment|action|refund)|manager approv/i, 'in-app', 'uc8-hitl'],
   [/\bciba\b|out[- ]of[- ]band|approv(e|al) (on )?(my|the) (phone|device)|push notification/i, 'in-app', 'uc22-ciba'],
   // Controls
   [/not in the (required )?group|group (check|gate|membership)|entitlement check|required group|in the group/i, 'in-app', 'uc9'],
   [/flip (the )?directory|change (the )?group|revoke.{0,20}privileged|directory (entry|flip)/i, 'in-app', 'uc9a'],
-  [/premium (tool|wire|tier)|tier.{0,20}(premium|standard)|standard tier/i, 'in-app', 'uc21-tool'],
+  [/premium (tool|wire|tier|refund)|tier.{0,20}(premium|standard)|standard tier/i, 'in-app', 'uc21-tool'],
   [/promote.{0,20}premium|upgrade.{0,20}(tier|premium)|premium now/i, 'in-app', 'uc21-promote'],
   [/(60000|\$?60,?000)|exceeds.{0,20}ceiling|over.{0,20}ceiling/i, 'in-app', 'uc21-ceiling'],
   // Foundations
@@ -62,7 +62,7 @@ const RULES = [
   [/act gate|may[- ]act|revok(e|ed).{0,40}(consent|authorization|agent)|delegat(e|ion|ed).{0,20}consent.{0,20}(every|each|per) call/i, 'in-app', 'uc3-actgate'],
   [/agent (identity|app).{0,30}(lifecycle|retire|rotate)|retire(d)? (the )?agent|orphaned agent|rotate (the )?agent credential|live agent identity|agent.{0,10}identity.{0,20}exchange/i, 'in-app', 'uc19-lifecycle'],
   [/agent (observability|audit|trace)|traceab(le|ility)|reconstruct.{0,20}trace|full trace|audit trail/i, 'in-app', 'uc20-trace'],
-  [/my mortgage|mortgage (lookup|read|status|balance|details)|show.{0,10}mortgage/i, 'in-app', 'uc33-mortgage'],
+  [/my (mortgage|loyalty statement)|loyalty statement|mortgage (lookup|read|status|balance|details)|show.{0,10}mortgage/i, 'in-app', 'uc33-mortgage'],
   [/unusual pattern|odd (activity|behavior|behaviour)|anomal(y|ies)|spot.{0,20}unusual|anything unusual/i, 'in-app', 'uc34-patterns'],
   [/why.{0,20}(was|is).{0,20}(that|it|this).{0,20}blocked|explain.{0,20}(the )?(block|denial|deny|refus)|why.{0,20}denied|walk me through.{0,20}token chain/i, 'in-app', 'uc35-why'],
   // P6 batch 2 (attacks): wrong scope, takeover, bad client, confused deputy, forwarding, outage
@@ -73,10 +73,10 @@ const RULES = [
   [/raw (user )?token|forward(ed|ing).{0,20}token|token forwarding|zero trust/i, 'in-app', 'uc16b-forward'],
   [/validation (outage|down|unavailable)|fail[- ]closed|fails closed|outage|down.{0,30}(what happens|happens to)/i, 'in-app', 'uc29-outage'],
   // P6 batch 3 (final): overscoped agent, gateway-filtered search, public catalog, live verdict, HITL bypass
-  [/overscop(e|ed)|over[- ]privileged|least[- ]privilege|asks? for write.{0,30}(only )?need(s)? read|too much scope|scope bloat/i, 'in-app', 'uc4-overscoped'],
+  [/overscop(e|ed)|over[- ]privileged|least[- ]privilege|ask(s|ed)? for write.{0,30}(only )?need(s)? read|too much scope|scope bloat/i, 'in-app', 'uc4-overscoped'],
   [/blocked (query|search|term)|content blocklist|blocklist|bitcoin|cryptocurrency|crypto.{0,20}search|search.{0,30}(bitcoin|blocked)/i, 'in-app', 'uc42-search-blocked'],
   [/(third[- ]party|news|web) search|brave search|search the news|search the web for|search server/i, 'in-app', 'uc41-search'],
-  [/branch (hours|near)|public catalog|before (i|we) sign|without signing in|browse.{0,20}(without|before)|act 1/i, 'in-app', 'uc24-public'],
+  [/branch (hours|near)|(airport )?lounge hours|public catalog|before (i|we) sign|without signing in|browse.{0,20}(without|before)|act 1/i, 'in-app', 'uc24-public'],
   [/proof of enforcement|live verdict|watch the verdict|take (your|the) (agent'?s? )?word|watch.{0,20}decid/i, 'in-app', 'uc26-proof'],
   // Redirects: the standalone labs that own these stories
   [/token (theft|replay)|stolen (token|session)|replay (attack|defense)/i, 'redirect', 'UC12'],

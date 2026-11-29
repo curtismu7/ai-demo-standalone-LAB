@@ -604,9 +604,9 @@ export function createApp({
   });
   // P9: the mock airline booking system. Per-workspace, integer cents, idempotent on
   // the client's key: replaying the same key returns the SAME booking, never a second charge.
-  api.get('/bookings', withWorkspace((ws, _req, res) => {
+  api.get('/bookings', withWorkspace((ws, req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json({ schema: 'bookings/1', ...bookingsOf(workspaces.state(ws)).state() });
+    res.json({ schema: 'bookings/1', brand: castFor(req).castBrand, ...bookingsOf(workspaces.state(ws)).state() });
   }));
 
   api.post('/bookings/book', withWorkspace((ws, req, res) => {
@@ -614,14 +614,14 @@ export function createApp({
     const r = bookingsOf(workspaces.state(ws)).book({ fareId, key });
     if (r.error) return res.status(400).json({ error: r.error });
     res.set('Cache-Control', 'no-store');
-    res.json({ schema: 'bookings/1', replay: r.replay, ...bookingsOf(workspaces.state(ws)).state() });
+    res.json({ schema: 'bookings/1', brand: castFor(req).castBrand, replay: r.replay, ...bookingsOf(workspaces.state(ws)).state() });
   }));
 
   api.post('/bookings/cancel', withWorkspace((ws, req, res) => {
     const r = bookingsOf(workspaces.state(ws)).cancel({ id: req.body?.id });
     if (r.error) return res.status(400).json({ error: r.error });
     res.set('Cache-Control', 'no-store');
-    res.json({ schema: 'bookings/1', ...bookingsOf(workspaces.state(ws)).state() });
+    res.json({ schema: 'bookings/1', brand: castFor(req).castBrand, ...bookingsOf(workspaces.state(ws)).state() });
   }));
 
   // P10 Real SIGN-IN only (owner-run). GET: availability, who is signed in, the username to prefill.

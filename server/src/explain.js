@@ -92,14 +92,14 @@ export function lessonFor(verdict, { user, actor, tool }) {
 
 /** The mock HTTP exchanges behind one run, with raw request/response text + traceparent. */
 export function buildHops({ verdict, user, actor, tool, amount, token, trace, aud, consent }) {
-  const host = 'api.northwind.example';
+  const host = 'api.airguard.example';
   const id = () => trace.span();
   const hops = [];
   if (consent) {
     const s1 = id();
     hops.push({
       n: hops.length + 1, label: 'PingFederate: consent — the user approves; a delegated token is minted', traceparent: tp(trace.traceId, s1),
-      request: `POST https://idp.${'northwind'}.example/as/token.oauth2\ngrant_type=urn:ietf:params:oauth:grant-type:token-exchange\nsubject_token=<user session>\nactor_client_id=${actor || user}\n\n(user consented once — this exchange is the ONLY place act= is minted)`,
+      request: `POST https://idp.${'airguard'}.example/as/token.oauth2\ngrant_type=urn:ietf:params:oauth:grant-type:token-exchange\nsubject_token=<user session>\nactor_client_id=${actor || user}\n\n(user consented once — this exchange is the ONLY place act= is minted)`,
       response: `HTTP/1.1 200 OK\n{\n  "sub": "${user}",\n  "act": { "sub": "${actor || user}" },\n  "aud": "${aud || 'ai-demo-standalone'}",\n  "exp": 3600\n}\n\nsub is the HUMAN; act names the actor. Every later hop traces back here.`,
     });
   }
