@@ -174,6 +174,8 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('request', (r) => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url()) && !/fonts\.(googleapis|gstatic)\.com/.test(r.url())) offOrigin.push(r.url()); });
     const tag = '[signin]';
+    // The mode modal owns the page until dismissed (it appears once /api/info answers): pre-dismiss it for this walk.
+    await page.addInitScript(() => { try { sessionStorage.setItem('aidemo-mode-seen-mock', '1'); sessionStorage.setItem('aidemo-mode-seen-real', '1'); } catch { /* none */ } });
     await page.goto(base + '/#/dashboard');
     await page.getByTestId('open-signin').waitFor({ timeout: 10000 });
     check(true, `${tag} the account chip shows Sign in when the sign-in is configured`);
