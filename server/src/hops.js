@@ -7,10 +7,10 @@
 import catalog from './vendor/hop-catalog.json' with { type: 'json' };
 import { enrichHop } from './vendor/hopDetail.mjs';
 
-const IDP = 'https://idp.airline.example';
-const BFF = 'https://bff.airline.example';
-const GW = 'https://gateway.airline.example';
-const MCP = 'https://mcp.airline.example';
+const IDP = 'https://idp.airguard.example';
+const BFF = 'https://bff.airguard.example';
+const GW = 'https://gateway.airguard.example';
+const MCP = 'https://mcp.airguard.example';
 
 // The 10 chain-map steps (the plan's fixed row). `kinds` are the catalog kinds each step
 // can be answered by; the FIRST matching hop decides the step's state.
@@ -141,7 +141,7 @@ export function buildDemoHops({ verdict, user, actor, tool, amount, token, trace
 
   add('authorize-decision', 'gateway', 'authorize', authorizeVerdict,
     'The policy decision point answers on the call (groups, tier, tool, amount)',
-    { method: 'POST', url: 'https://pdp.airline.example/decision', headers: { 'content-type': 'application/json' }, body: { subject: user, action: tool, context: { act: { sub: actor || null } } } },
+    { method: 'POST', url: 'https://pdp.airguard.example/decision', headers: { 'content-type': 'application/json' }, body: { subject: user, action: tool, context: { act: { sub: actor || null } } } },
     { status: 200, headers: {}, body: { decision } },
     { decision: { outcome: decision, by: 'authorize policy', reasons: [verdict.reason] } });
 

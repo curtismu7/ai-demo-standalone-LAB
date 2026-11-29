@@ -95,7 +95,7 @@ test('UC2/2.6/2.7: A2A handoff in-process — nested chain permits, unregistered
   await withServer(async (url) => {
     const ws = 'h5';
     const card = await (await fetch(`${url}/api/a2a/agent-card`)).json();
-    assert.equal(card.name, 'Generalist Banking Agent');
+    assert.equal(card.name, 'Generalist Passenger Service Agent');
     const t1 = await (await post(url, '/api/a2a/exchange/one', { user: 'demoUser' }, ws)).json();
     assert.equal(t1.token.act.sub, 'generalist-agent');
     const t2 = await (await post(url, '/api/a2a/exchange/two', { generalistToken: t1.token, specialist: 'portfolio-specialist' }, ws)).json();

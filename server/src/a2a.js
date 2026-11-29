@@ -17,16 +17,16 @@ export const A2A_AUDIENCE = 'ai-demo-standalone';
 /** The generalist's Agent Card (UC2.7 protocol beat, mock of the A2A spec's well-known doc). */
 export function agentCard({ host = 'agents.ais-demo.example' } = {}) {
   return {
-    name: 'Generalist Banking Agent',
-    description: 'Routes banking tasks to registered specialist sub-agents.',
+    name: 'Generalist Passenger Service Agent',
+    description: 'Routes airline tasks to registered specialist sub-agents.',
     url: `https://${host}/a2a`,
     protocolVersion: '0.2.9',
     capabilities: { streaming: false, pushNotifications: false },
     defaultInputModes: ['text'],
     defaultOutputModes: ['text'],
     skills: [
-      { id: 'portfolio', name: 'Portfolio summary', description: 'Specialist: portfolio summary via the A2A gateway.' },
-      { id: 'wire', name: 'Wire support', description: 'Specialist: wire-transfer support via the A2A gateway.' },
+      { id: 'portfolio', name: 'Itinerary summary', description: 'Specialist: itinerary summary via the A2A gateway.' },
+      { id: 'wire', name: 'Refund support', description: 'Specialist: refund-payout support via the A2A gateway.' },
     ],
   };
 }
