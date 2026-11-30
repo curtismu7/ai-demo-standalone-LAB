@@ -8,10 +8,12 @@ const MAX_CAST = 40;
 const ID = /^[a-z0-9-]{1,40}$/;
 
 // One airline cast (owner decision 2026-11-11: the vertical selector is gone; this lab is the airline demo).
+// The vertical id is `airlines` (fleet decision 2026-11-28); the earlier id `airline` stays as an alias.
 export const VERTICALS = {
-  airline: { castBrand: 'Meridian Air', castAgentId: 'bookings-agent', castClientId: 'bookings-agent', castHost: 'meridianair' },
+  airlines: { castBrand: 'AirGuard Airlines', castAgentId: 'passenger-chat-agent', castClientId: 'passenger-chat-agent', castHost: 'airguard' },
 };
-export const DEFAULT_VERTICAL = 'airline';
+export const VERTICAL_ALIASES = { airline: 'airlines' };
+export const DEFAULT_VERTICAL = 'airlines';
 export const DEFAULT_CAST = VERTICALS[DEFAULT_VERTICAL];
 
 export const unfilled = (text, cast) => [...String(text).matchAll(TOKEN)].map((m) => m[1]).filter((k) => !Object.hasOwn(cast, k));
@@ -23,7 +25,11 @@ export function fillDeep(value, cast) {
   return value;
 }
 
-export const verticalFrom = (id) => (Object.hasOwn(VERTICALS, id) ? id : DEFAULT_VERTICAL);
+export const verticalFrom = (id) => {
+  if (Object.hasOwn(VERTICALS, id)) return id;
+  if (Object.hasOwn(VERTICAL_ALIASES, id)) return VERTICAL_ALIASES[id];
+  return DEFAULT_VERTICAL; // an unknown id (finance, retail, a typo) falls back to the airline default
+};
 
 // Only brand, agentId, clientId and host, as short plain strings; anything else in the file is ignored.
 export function loadCast(file, vertical = DEFAULT_VERTICAL) {

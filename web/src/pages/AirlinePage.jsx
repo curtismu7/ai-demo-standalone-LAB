@@ -86,7 +86,7 @@ export default function AirlinePage() {
   const body = (
     <>
       <div className="hero" data-testid="airline-hero">
-        <p className="eyebrow" id="airline-hero-h">Mock airline — your account</p>
+        <p className="eyebrow" id="airline-hero-h">{state.brand ?? "Mock airline"} — your account</p>
         <p className="hero-balance" data-testid="airline-balance">{fmt(state.balanceCents)}</p>
         <p className="muted">Booked: {fmt(state.spentCents)} · all amounts are simulated, integer cents, per browser workspace.</p>
       </div>

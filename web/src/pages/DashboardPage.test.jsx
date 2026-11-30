@@ -232,6 +232,19 @@ describe("TalkTrackSection", () => {
 });
 
 describe("DashboardPage", () => {
+  it("names the airline from the story cast, and falls back to a plain airline when the story has none", () => {
+    const { unmount } = render(<DashboardPage story={{ ...STORY, cast: { castBrand: "AirGuard Airlines" } }} />);
+    expect(screen.getByTestId("dash-brand").textContent).toContain("Ask the AirGuard Airlines agent");
+    unmount();
+    render(<DashboardPage story={STORY} />);
+    expect(screen.getByTestId("dash-brand").textContent).toContain("Ask the airline agent");
+  });
+  it("the airline chips show airline wording and no banking prompt", () => {
+    render(<DashboardPage story={STORY} />);
+    expect(screen.getByTestId("chip-UC33-My loyalty statement")).toBeTruthy();
+    expect(screen.queryByTestId("chip-UC33-My mortgage")).toBeNull();
+    expect(screen.getByTestId("assistant-section").textContent).not.toMatch(/mortgage|branch hours|premium wire/i);
+  });
   it("one h1, five sections, jump tiles; a run fills the sections", async () => {
     assistantTurn.mockResolvedValue({ ok: true, status: 202, body: { handling: "in-app", ucId: "UC7", scenarioId: "uc7-stepup", decision: "OBLIGATION", say: RUN.reason, obligation: "STEP_UP", run: RUN, hops: RUN.hops, reply: { text: RUN.reason, by: "gateway", outcome: "OBLIGATION", ucId: "UC7", tool: "get_transactions" } } });
     const user = userEvent.setup();

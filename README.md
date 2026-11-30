@@ -55,9 +55,9 @@ Stage 2 is shipped. **Wired:** the foundations and controls scenarios, HITL (UC7
 
 ## Direction
 
-This app will become a look-alike of the AI-DEMO2 `/dashboard` page, the **Customer dashboard**: account cards, a "Banking assistant" chat column and a token-chain panel, with this app's 87-use-case catalog and mock PDP behind it. The design mocks are in the AI-DEMO2 repo under `demo_api_ui/design/`: `customer-dashboard-2026.html` and `customer-dashboard-2026-agent-ui.html`. They are a read-only visual reference; nothing is imported from AI-DEMO2.
+The default story is **AirGuard Airlines**, a fictional airline (vertical id `airlines`, host `airguard`; the earlier id `airline` still works as an alias, and an unknown id falls back to it). The default page is the **Customer dashboard**: an airline agent you ask in plain words (SkyMiles balance, refunds, a loyalty statement, airport lounge hours), a token-chain panel and the evidence behind each answer, with this app's 87-use-case catalog and mock PDP behind it. The Airline page is the booking desk (fares, itineraries). The AI-DEMO2 design mocks (`demo_api_ui/design/`) are a read-only visual reference; nothing is imported from AI-DEMO2.
 
-The page you see now (a catalog and run panel, with the HITL and A2A panels) is the stage-1/2 interface and will be replaced by that rebuild. The server, the PDP, the HITL and A2A engines, the catalog and the API below stay.
+One thing is left as it came from the AI-DEMO2 catalog on purpose: the tool and use-case ids (`get_balance`, `create_transfer`, `create_wire_transfer`, `show_mortgage`, `get_branch_hours`, the scopes `accounts:read` and `transfers:write`) and the dollar tier ceilings. The text around them is airline wording (the premium refund payout, the loyalty statement, the SkyMiles balance); the ids are protocol and catalog names and are not renamed.
 
 ## The eleven live scenarios
 
@@ -75,14 +75,14 @@ The page you see now (a catalog and run panel, with the HITL and A2A panels) is 
 | 10 | UC8 HITL approval (`create_transfer`, $100) | hitl | OBLIGATION `HITL_CONSENT` | Approval tools always pause; an approval is never an MFA |
 | 11 | UC22 CIBA (`move_money`) | hitl | OBLIGATION `CIBA` | An agent has no browser: approval happens out-of-band on the user's device |
 
-The seeded directory has three users: `demoUser` (`privileged`, Standard), `premiumUser` (`privileged`, `premiumTier`, Premium) and `jane` (no groups, Standard). One airline cast (`airline`, Meridian Air) fills the brand wording; the vertical selector was removed in P1.
+The seeded directory has three users: `demoUser` (`privileged`, Standard), `premiumUser` (`privileged`, `premiumTier`, Premium) and `jane` (no groups, Standard). One airline cast (`airlines`, AirGuard Airlines) fills the brand wording; the vertical selector was removed in P1, so `?vertical=` accepts `airlines` and its alias `airline`, and any other value (a saved `finance` or `retail`) falls back to AirGuard Airlines. `customer.config.json` can still override the brand, agent id, client id and host.
 
 ## Run it
 
 - `./scripts/run.sh`: host-run on port 7810 (Node >= 26), installs and builds if needed, runs the doctor, starts the server.
 - Docker (OrbStack): `HOST_PORT=7810 docker compose up --build -d`, published on `127.0.0.1` only.
 - Through the shared lab-proxy: `https://local.ping-devops.com:8443/ai-demo-standalone/`.
-- Tests: `npm ci && npm test && npm run build`. Real counts from a run after P6 batch 3, 2026-11-11 (Node 26): **154 server tests, 154 web tests (11 files) and 24 root packaging tests, 332 in all**, all passing.
+- Tests: `npm ci && npm test && npm run build`. Real counts from a local run on 2026-11-28 (Node 26): **201 server tests, 273 web tests (24 files) and 29 root packaging tests, 503 in all**, all passing.
 
 ## Run from a clone
 

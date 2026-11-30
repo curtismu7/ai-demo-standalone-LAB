@@ -378,7 +378,7 @@ function DirectoryBoard({ onChanged }) {
   );
 }
 
-export default function PolicyGate({ story, resetSignal, requestedId, onSelect }) {
+export default function PolicyGate({ story, resetSignal, requestedId, onSelect, onRun = null }) {
   const known = (v) => story.scenarios.some((s) => s.id === v);
   const [id, setId] = useState(known(requestedId) ? requestedId : story.scenarios[0].id);
   useEffect(() => { if (known(requestedId)) setId(requestedId); }, [requestedId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -410,10 +410,10 @@ export default function PolicyGate({ story, resetSignal, requestedId, onSelect }
     if (sc.amount != null) payload.amount = sc.amount;
     const res = await authorize(payload).catch(() => ({ ok: false, status: 0, body: {} }));
     if (drop()) return;
-    if (res.body.decision) { setRun(res.body); setSelectedUc({ id: sc.ucId }); } else { setRun(null); setFail(`Could not evaluate (${res.body.detail || res.body.error || res.status}).`); }
-  }, [story]);
+    if (res.body.decision) { setRun(res.body); onRun?.(res.body); setSelectedUc({ id: sc.ucId }); } else { setRun(null); onRun?.(null); setFail(`Could not evaluate (${res.body.detail || res.body.error || res.status}).`); }
+  }, [story, onRun]);
 
-  useEffect(() => { setRun(null); }, [resetSignal]);
+  useEffect(() => { setRun(null); onRun?.(null); }, [resetSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { runScenario(id); }, [id, resetSignal, runScenario]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [tab, setTab] = useState("demo");
@@ -447,7 +447,7 @@ export default function PolicyGate({ story, resetSignal, requestedId, onSelect }
         {run && <Hops hops={run.hops} traceId={run.traceId} />}
       </section>
       {/* key: a scenario switch must reset the panel's challenge/receipt state (reviewer item 1) */}
-      <ObligationPanel key={run?.traceId ?? "none"} run={run} onResolved={(r) => setRun(r)} />
+      <ObligationPanel key={run?.traceId ?? "none"} run={run} onResolved={(r) => { setRun(r); onRun?.(r); }} />
       <div className="walkbar"><div className="in">
         <button type="button" className="btn" disabled={idx <= 0} onClick={() => { const p = story.scenarios[idx - 1]; setId(p.id); if (onSelect) onSelect(p.id); }} data-testid="wiz-prev">← Back</button>
         <div className="where" aria-live="polite" data-testid="wiz-where">Use case {idx + 1} of {story.scenarios.length}: {scenario.ucId}</div>

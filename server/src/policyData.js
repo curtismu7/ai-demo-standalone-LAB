@@ -20,10 +20,10 @@ export const RULE = {
 };
 
 export const TOOLS = [
-  { name: 'get_balance', kind: 'read', lesson: 'Account balance read — the standard gated call.' },
-  { name: 'get_transactions', kind: 'read', lesson: 'Transaction history read.' },
-  { name: 'show_mortgage', kind: 'read', lesson: 'Mortgage lookup: a less-common read that carries the same delegated proof (UC33).' },
-  { name: 'create_wire_transfer', kind: 'write', lesson: 'Premium-only: Standard tier is denied before the amount is even read.' },
+  { name: 'get_balance', kind: 'read', lesson: 'SkyMiles account balance read — the standard gated call.' },
+  { name: 'get_transactions', kind: 'read', lesson: 'Booking and miles history read.' },
+  { name: 'show_mortgage', kind: 'read', lesson: 'Loyalty-statement lookup: a less-common read that carries the same delegated proof (UC33).' },
+  { name: 'create_wire_transfer', kind: 'write', lesson: 'Premium-only refund payout: Standard tier is denied before the amount is even read.' },
   { name: 'brave_news_search', kind: 'read', lesson: 'Third-party search fronted at the gateway: the query argument is inspected against the content blocklist before the call is forwarded (UC41/UC42).' },
   { name: 'get_branch_hours', kind: 'public', lesson: 'Public catalog: answered without the full gate — browsing is anonymous, action is not (UC24).' },
 ];
@@ -38,7 +38,7 @@ export const FACTS = [
 
 export const SCENARIOS = [
   {
-    id: 'uc1', ucId: 'UC1', track: 'foundations', title: 'UC1: consent mints act={agent} — the balance read permits',
+    id: 'uc1', ucId: 'UC1', track: 'foundations', title: 'UC1: consent mints act={agent} — the SkyMiles balance read permits',
     user: 'demoUser', actor: 'demo-agent', tool: 'get_balance', amount: null,
     expected: 'PERMIT',
     lesson: 'One consent, one delegated token: sub is the user, act={demo-agent} names the actor. Every action traces to a real human.',
@@ -56,7 +56,7 @@ export const SCENARIOS = [
     lesson: 'Revoke the privileged group and the SAME call denies — no code change, no cache, no re-login.',
   },
   {
-    id: 'uc21-tool', ucId: 'UC21', track: 'controls', title: 'UC21: Standard tier cannot invoke the premium wire',
+    id: 'uc21-tool', ucId: 'UC21', track: 'controls', title: 'UC21: Standard tier cannot invoke the premium refund payout',
     user: 'demoUser', actor: 'demo-agent', tool: 'create_wire_transfer', amount: 500,
     expected: 'DENY',
     lesson: 'Positive least privilege: premium-only tools are listed in policy, never implied by scopes.',
@@ -104,10 +104,10 @@ export const SCENARIOS = [
     lesson: 'Every hop is logged with the traceId and the act chain: sign-in, exchange, the Authorize decision, the tool dispatch. Who the agent was, who authorized it, what it did, what the policy decided — the full audit trail rebuilds from the evidence panels, no app-layer instrumentation.',
   },
   {
-    id: 'uc33-mortgage', ucId: 'UC33', track: 'foundations', title: 'UC33: My mortgage — the proof travels with every tool',
+    id: 'uc33-mortgage', ucId: 'UC33', track: 'foundations', title: 'UC33: My loyalty statement — the proof travels with every tool',
     user: 'demoUser', actor: 'demo-agent', tool: 'show_mortgage', amount: null,
     expected: 'PERMIT',
-    lesson: 'The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a mortgage lookup, not just the everyday balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows.',
+    lesson: 'The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday SkyMiles balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows.',
   },
   {
     id: 'uc34-patterns', ucId: 'UC34', track: 'foundations', title: 'UC34: Spot unusual patterns — reasoning rides the same rails',
@@ -186,7 +186,7 @@ export const SCENARIOS = [
     id: 'uc41-search', ucId: 'UC41', track: 'controls', title: 'UC41: third-party search server, filtered at the gateway',
     user: 'demoUser', actor: 'demo-agent', tool: 'brave_news_search', amount: null, query: 'regional weather outlook',
     expected: 'PERMIT',
-    lesson: 'The gateway fronts an unmodified third-party search MCP server: it validates the token, inspects the query argument against the content blocklist, then forwards. The vendor never sees — or enforces — the bank\u2019s policy.',
+    lesson: 'The gateway fronts an unmodified third-party search MCP server: it validates the token, inspects the query argument against the content blocklist, then forwards. The vendor never sees — or enforces — the airline\u2019s policy.',
   },
   {
     id: 'uc42-search-blocked', ucId: 'UC42', track: 'controls', title: 'UC42: third-party search — the blocked query is denied',
@@ -198,7 +198,7 @@ export const SCENARIOS = [
     id: 'uc24-public', ucId: 'UC24', track: 'demo', title: 'UC24: Act 1 — the public catalog answers before any sign-in',
     user: 'demoUser', actor: 'demo-agent', tool: 'get_branch_hours', amount: null,
     expected: 'PERMIT',
-    lesson: 'Progressive trust, act 1: the public branch catalog is answered without the group gate or a tier check — browsing needs no identity, while every real action on this same engine stays fully gated.',
+    lesson: 'Progressive trust, act 1: the public airport catalog is answered without the group gate or a tier check — browsing needs no identity, while every real action on this same engine stays fully gated.',
   },
   {
     id: 'uc26-proof', ucId: 'UC26', track: 'demo', title: 'UC26: proof of enforcement — the live verdict on every use case',

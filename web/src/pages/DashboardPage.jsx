@@ -23,10 +23,10 @@ const GREETING = "Sign in with your customer account to access travel features: 
 const CHIPS = [
   { prompt: "Check my balance", label: "Balance read (delegated token)", ucId: "UC1" },
   { prompt: "Do I need MFA step-up for this change?", label: "MFA step-up", ucId: "UC7" },
-  { prompt: "Who can approve a transfer? Human in the loop", label: "HITL approval", ucId: "UC8" },
+  { prompt: "Who can approve a refund? Human in the loop", label: "HITL approval", ucId: "UC8" },
   { prompt: "Am I in the required group for this fare?", label: "Group gate", ucId: "UC9" },
   { prompt: "Flip the directory entry and run it again", label: "Directory flip", ucId: "UC9A" },
-  { prompt: "Can the agent use the premium wire tool?", label: "Premium tool gate", ucId: "UC21" },
+  { prompt: "Can the agent use the premium refund tool?", label: "Premium tool gate", ucId: "UC21" },
   { prompt: "Promote me to the premium tier", label: "Tier promotion", ucId: "UC21" },
   { prompt: "Change 60000 miles — over the ceiling?", label: "Tier ceiling", ucId: "UC21" },
   { prompt: "An unknown agent tried to act for me", label: "Rogue agent", ucId: "UC6" },
@@ -35,7 +35,7 @@ const CHIPS = [
   { prompt: "Does the act gate check the actor on every call?", label: "Act gate", ucId: "UC3" },
   { prompt: "The agent identity lifecycle — retire the agent app", label: "Agent identity", ucId: "UC19" },
   { prompt: "Show me the agent audit trail for this run", label: "Observability", ucId: "UC20" },
-  { prompt: "Show my mortgage", label: "My mortgage", ucId: "UC33" },
+  { prompt: "Show my loyalty statement", label: "My loyalty statement", ucId: "UC33" },
   { prompt: "Spot unusual patterns in my recent activity", label: "Unusual patterns", ucId: "UC34" },
   { prompt: "Why was that blocked? Walk me through the token chain", label: "Why blocked", ucId: "UC35" },
   // P6 batch 2 (attacks): the gallery's six run through the same engine
@@ -49,7 +49,7 @@ const CHIPS = [
   { prompt: "The agent asked for write access but only needs read", label: "Overscoped agent", ucId: "UC4" },
   { prompt: "Search the news for the route announcement", label: "Gateway-filtered search", ucId: "UC41" },
   { prompt: "The search query was blocked at the gateway", label: "Blocked query denied", ucId: "UC42" },
-  { prompt: "What are the branch hours? Browse the public catalog", label: "Public catalog", ucId: "UC24" },
+  { prompt: "What are the airport lounge hours? Browse the public catalog", label: "Public catalog", ucId: "UC24" },
   { prompt: "Show me the proof of enforcement — the live verdict", label: "Proof of enforcement", ucId: "UC26" },
   { prompt: "The client claimed consent was already given to skip the approval", label: "HITL bypass attempt", ucId: "UC27" },
 ];
@@ -329,7 +329,7 @@ export default function DashboardPage({ story, requestedUc }) {
   return (
     <div className={`dashboard-page${cfg.theme === "white" ? " dashboard-page--white" : ""}`} data-theme={cfg.theme === "white" ? "light" : "dark"} data-testid="dashboard-page" style={{ fontSize: `${1 + Number(cfg.size) * 0.06}rem` }}>
       <h1>Customer dashboard</h1>
-      <p className="muted">Ask the airline agent, watch each authorization step, and see the evidence behind every answer — one step at a time.</p>
+      <p className="muted" data-testid="dash-brand">Ask the {story?.cast?.castBrand ?? "airline"} agent, watch each authorization step, and see the evidence behind every answer — one step at a time.</p>
       <StepTiles active={active} idPrefix="dash" />
       <div className="dash-qc-row">
         <button type="button" className="dash-qc-btn" onClick={() => setQcOpen(true)} ref={qcOpenerRef} data-testid="qc-open">Demo controls</button>
