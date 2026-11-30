@@ -2,7 +2,7 @@
 export const HELP_SECTIONS = [
   {
     heading: "What this lab is",
-    body: "A mock of the AI-DEMO2 dashboard as one standalone app. It carries the dashboard's whole use-case catalog (87 use cases in 8 tracks) and runs them against one mock policy decision point (PDP). Nothing calls a real identity provider, gateway or tenant: the PDP, the directory and every token are mock values, labelled as such. PingFederate, PingGateway and PingOne Authorize appear only as named stand-ins."
+    body: "A mock of the AI-DEMO2 dashboard as one standalone app. It carries the dashboard's whole use-case catalog (87 use cases in 8 tracks) and runs them against one mock policy decision point (PDP). Unless the owner configures the optional Real exchange or Sign in, nothing calls a real identity provider, gateway or tenant: the PDP, the directory and every token are mock values, labelled as such. PingFederate, PingGateway and PingOne Authorize appear only as named stand-ins."
   },
   {
     heading: "Measured vs UNVERIFIED",
