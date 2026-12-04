@@ -5,6 +5,7 @@ import HelpDialog from "../help-dialog/HelpDialog.jsx";
 import { HELP_SECTIONS } from "../helpContent";
 import TalkTrackDialog from "../talk-track/TalkTrackDialog.jsx";
 import VerifyMark from "../components/VerifyMark.jsx";
+import ShelfLink from "../components/ShelfLink.jsx";
 
 const ROUTES = [
   { id: "dashboard", href: "#/dashboard", label: "Dashboard" },
@@ -78,6 +79,7 @@ export default function ShellBar({ route, onReset, presenter = false, onTogglePr
           onReset={onReset}
           extra={<VerifyMark id="ai-demo-standalone" />}
         >
+          <ShelfLink />
           {children}
         </TopMenu>
       <TalkTrackDialog isOpen={talkTrack?.active} onClose={talkTrack?.onToggle} talk={talkTrack?.talk ?? []} />
