@@ -45,7 +45,7 @@ export default function ChainView({ hops = [], cfg = null }) {
       {!stepper && (
         <div className="chainv__bar">
           {!cfg && (
-            <div className="seg" role="group" aria-label="Chain view">
+            <div className="btn-row" role="group" aria-label="Chain view">
               {VIEWS.map((v) => (
                 <button
                   key={v.id}

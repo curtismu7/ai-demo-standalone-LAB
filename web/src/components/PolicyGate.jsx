@@ -175,7 +175,7 @@ export function ObligationPanel({ run, onResolved }) {
       {isCiba && <p className="muted">No browser to prompt in: the backend calls bc-authorize and the user approves out-of-band on their device (mock auth_req_id: <code>{challengeData?.authReqId || "—"}</code>).</p>}
       {state === "idle" && <button type="button" onClick={raise} data-testid="ob-raise">Surface the {ob} challenge</button>}
       {state === "challenge" && (
-        <div className="seg" role="group" aria-label="Resolve the challenge">
+        <div className="btn-row" role="group" aria-label="Resolve the challenge">
           <button type="button" data-testid="ob-consent" onClick={() => resolve(needsMfa ? { consent: true, otp: null } : isCiba ? {} : { consent: true })} disabled={!needsMfa && !isCiba && false}>
             Approve (consent)
           </button>
@@ -220,7 +220,7 @@ export function A2aPanel() {
       <p className="muted">Two RFC 8693 exchanges build act=&#123;specialist, act:&#123;generalist&#125;&#125; — scope narrowed per hop. The gateway routes the call only when the SPECIALIST is registered.</p>
       <label htmlFor="a2a-spec">Specialist</label>
       <input id="a2a-spec" type="text" maxLength={64} value={specialist} onChange={(e) => setSpecialist(e.target.value)} data-testid="a2a-specialist" />
-      <div className="seg" role="group" aria-label="A2A steps">
+      <div className="btn-row" role="group" aria-label="A2A steps">
         <button type="button" onClick={one} data-testid="a2a-ex1">1. Consent &amp; exchange</button>
         <button type="button" onClick={two} disabled={!t1} data-testid="a2a-ex2">2. Handoff</button>
         <button type="button" onClick={call} disabled={!t2} data-testid="a2a-call">3. Call as the specialist</button>
@@ -233,7 +233,7 @@ export function A2aPanel() {
       {registry && (
         <div>
           <p className="muted">Registry: [ {registry.join(", ")} ]</p>
-          <div className="seg" role="group" aria-label="Registry flips">
+          <div className="btn-row" role="group" aria-label="Registry flips">
             <button type="button" data-testid="a2a-reg-add" onClick={() => flip(true)}>Register rogue-specialist</button>
             <button type="button" data-testid="a2a-reg-remove" onClick={() => flip(false)}>Revoke rogue-specialist</button>
           </div>
@@ -262,7 +262,7 @@ export function AttackGallery() {
     <section className="panel" aria-labelledby="atk-h" data-testid="attack-gallery">
       <h2 id="atk-h">Attack gallery <span className="muted">the refusal is the point</span></h2>
       <p className="muted">Eleven scripted attacks — stolen tokens, confused deputies, floods. Each shows what the attacker tried, what they got, and WHICH product stopped them at WHICH layer.</p>
-      <div className="seg" role="group" aria-label="Attacks">
+      <div className="btn-row" role="group" aria-label="Attacks">
         {(attacks || []).map((a) => (
           <button key={a.id} type="button" aria-pressed={result?.attackId === a.id} disabled={busy != null} onClick={() => run(a.id)}>{a.title}</button>
         ))}
@@ -314,7 +314,7 @@ export function NhiPanel() {
       <p className="muted">The agent gets its OWN key with its own scopes — not a copy of the user's. Rotation kills the old key immediately; revocation is the identity-layer kill switch: every platform the agent touches loses access. Every action emits a JML event an IGA system could consume.</p>
       <label htmlFor="nhi-name">Agent id</label>
       <input id="nhi-name" type="text" maxLength={64} value={name} onChange={(e) => setName(e.target.value)} data-testid="nhi-name" />
-      <div className="seg" role="group" aria-label="NHI lifecycle">
+      <div className="btn-row" role="group" aria-label="NHI lifecycle">
         <button type="button" data-testid="nhi-register" onClick={register}>Register (joiner)</button>
         <button type="button" data-testid="nhi-rotate" onClick={() => act(nhiRotate, "key rotated (mover)")}>Rotate (mover)</button>
         <button type="button" data-testid="nhi-revoke" onClick={() => act(nhiRevoke, "revoked (leaver)")}>Revoke (leaver)</button>
@@ -364,7 +364,7 @@ function DirectoryBoard({ onChanged }) {
       <p className="muted">Groups are read on EVERY decision. Flip the privileged group and the very next call moves — no code change, no cache, no re-login. Flips are per workspace.</p>
       <label htmlFor="dir-user">User</label>
       <input id="dir-user" type="text" maxLength={64} value={user} onChange={(e) => setUser(e.target.value)} data-testid="dir-user" />
-      <div className="seg" role="group" aria-label="Directory flips">
+      <div className="btn-row" role="group" aria-label="Directory flips">
         <button type="button" data-testid="flip-in" onClick={() => flip(true)}>Grant privileged</button>
         <button type="button" data-testid="flip-out" onClick={() => flip(false)}>Revoke privileged</button>
       </div>
@@ -426,7 +426,7 @@ export default function PolicyGate({ story, resetSignal, requestedId, onSelect, 
 
   return (
     <div className="gate">
-      <nav className="seg gate-tabs" role="tablist" aria-label="Sections" data-testid="gate-tabs">
+      <nav className="btn-row gate-tabs" role="tablist" aria-label="Sections" data-testid="gate-tabs">
         {TABS.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} data-testid={`tab-${t.id}`} onClick={() => setTab(t.id)}>{t.label}</button>)}
       </nav>
       {tab === "demo" && (<>
