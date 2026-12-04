@@ -109,7 +109,7 @@ export function AssistantSection({ transcript, run, onSend, busy, fail, onChip }
           onChange={(e) => setText(e.target.value)} data-testid="dash-ask" />
         <button type="submit" className="primary" disabled={busy || !text.trim()} data-testid="dash-send">Send</button>
       </form>
-      <div className="seg chips" role="group" aria-label="Suggested prompts" data-testid="dash-chips">
+      <div className="btn-row chips" role="group" aria-label="Suggested prompts" data-testid="dash-chips">
         {CHIPS.map((c) => (
           <button key={`${c.ucId}-${c.label}`} type="button" className="mini" disabled={busy} data-testid={`chip-${c.ucId}-${c.label}`}
             onClick={() => onChip(c.prompt)}>{c.label}</button>
@@ -178,7 +178,7 @@ export function EvidenceSection({ run, cfg }) {
         ) : <p className="muted">Decision and reason show here after a run.</p>}
         <h3>Token chain map</h3>
         {run && (
-          <div className="seg" role="group" aria-label="Chain map density" data-testid="density-toggle">
+          <div className="btn-row" role="group" aria-label="Chain map density" data-testid="density-toggle">
             {["detailed", "compact"].map((d) => (
               <button key={d} type="button" aria-pressed={density === d} data-testid={`chain-density-${d}`} onClick={() => pickDensity(d)}>
                 {d === "detailed" ? "Detailed" : "Compact"}

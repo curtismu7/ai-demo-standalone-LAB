@@ -113,7 +113,7 @@ export default function AirlinePage() {
 
   return (
     <section className="airline" aria-labelledby="airline-hero-h" data-testid="airline-page">
-      <div className="seg" role="group" aria-label="Page mode" data-testid="airline-mode">
+      <div className="btn-row" role="group" aria-label="Page mode" data-testid="airline-mode">
         <button type="button" aria-pressed={!floatMode} data-testid="mode-focus" onClick={() => setFloatMode(false)}>Focus</button>
         <button type="button" aria-pressed={floatMode} data-testid="mode-float" onClick={() => setFloatMode(true)}>Float</button>
       </div>
