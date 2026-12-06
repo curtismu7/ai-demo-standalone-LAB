@@ -111,7 +111,15 @@ try {
     check(await page.locator('[data-testid="composer"], [data-testid="composer-input"], [data-testid="dash-ask"]').count() === 0, `${tag} no second composer`);
     check(await page.getByTestId('evtab-sequence').getAttribute('aria-pressed') === 'true' && await page.getByTestId('evtab-flow').count() === 0, `${tag} Sequence is default; Flow is off`);
     check(await page.getByTestId('chat-starter').count() === 0, `${tag} the prompt wall is replaced by a dropdown`);
-    check(await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).count() === 1, `${tag} one named sample-prompt dropdown`);
+    const picker = page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true });
+    check(await picker.count() === 1, `${tag} one named sample-prompt dropdown`);
+    const pickerCss = await picker.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const parent = el.parentElement.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return { width: box.width, parentWidth: parent.width, maxWidth: cs.maxWidth, minWidth: cs.minWidth, disabled: el.disabled };
+    });
+    check(pickerCss.width > 0 && pickerCss.width <= pickerCss.parentWidth + 1 && pickerCss.maxWidth === '100%' && pickerCss.minWidth === '0px' && !pickerCss.disabled, `${tag} picker participates in the narrow full-width composer ${JSON.stringify(pickerCss)}`);
     check(await page.getByTestId('agent-run').count() === 0 && await page.getByTestId('agent-run-rows').count() === 1, `${tag} the dashboard uses stacked rows, not AgentRunLayout`);
     const rows = await page.evaluate(() => {
       const agent = document.querySelector('[data-testid="assistant-section"]');
@@ -263,7 +271,7 @@ try {
       document.querySelector('[data-testid="chat-send"]').click();
       return { input: input.value, disabled: input.disabled };
     });
-    check(blocked.disabled && turns === 1, `[chat] busy Send/input prevent double turns (one request; input ${JSON.stringify(blocked.input)} is only a synthetic DOM probe)`);
+    check(blocked.disabled && turns === 1 && await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).isDisabled(), `[chat] busy Send/input/picker prevent new work (one request; input ${JSON.stringify(blocked.input)} is only a synthetic DOM probe)`);
     release();
     await page.locator('[data-testid="chat-msg-agent"]').first().waitFor();
     check(turns === 1 && await page.getByTestId('chat-input').isEnabled(), '[chat] completion releases the original busy guard and typing');
@@ -311,6 +319,8 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-testid="chat-mode-chip"]')?.textContent === 'REAL AGENT');
     await page.getByTestId('chat-note').filter({ hasText: 'REAL chat is optional' }).waitFor();
     check(await page.getByTestId('evidence-decision').count() === 0, '[mode integration] Mock results clear immediately on Real selection');
+    await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).selectOption('Check my balance');
+    check(await page.getByTestId('chat-input').inputValue() === 'Check my balance', '[mode integration] the current Real session can use the dropdown');
     await page.getByTestId('chat-input').fill('stubbed Real turn');
     await page.getByTestId('chat-send').click();
     await page.getByTestId('chat-busy').waitFor();
@@ -318,6 +328,7 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-testid="chat-mode-chip"]')?.textContent === 'SIMULATED');
     await page.getByTestId('chat-input').waitFor({ state: 'visible' });
     check(await page.getByTestId('chat-input').isEnabled(), '[mode integration] the new Mock session is ready while the old Real request is pending');
+    check(await page.getByTestId('chat-input').inputValue() === '', '[mode integration] the old Real picker selection is not replayed into the replacement Mock session');
     await page.getByTestId('chat-input').fill('Check my balance');
     await page.getByTestId('chat-send').click();
     await page.getByTestId('evidence-decision').waitFor();
@@ -364,7 +375,7 @@ try {
       else await route.continue();
     });
     await page.goto(base + '/#/dashboard');
-    await page.getByTestId('chat-input').waitFor();
+    await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).selectOption('Check my balance');
     await page.getByTestId('chat-input').fill('delayed before Reset');
     await page.getByTestId('chat-send').click();
     await page.getByTestId('chat-busy').waitFor();
@@ -384,6 +395,7 @@ try {
     await page.getByTestId('reset-pending').waitFor();
     await page.waitForFunction(() => document.querySelector('[data-testid="dashboard-session"]')?.hasAttribute('inert'));
     await page.waitForFunction(() => document.querySelector('[data-testid="quick-config-body"]')?.hasAttribute('inert'));
+    check(await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).isDisabled(), '[Reset integration] prompt selection is unavailable throughout pending Reset');
     const beforeResetCfg = await page.evaluate(() => ({ brain: localStorage.getItem('cal.dash.cfg.brain'), rfc: localStorage.getItem('cal.dash.cfg.rfc') }));
     await page.evaluate(() => {
       // Synthetic events deliberately exercise the handlers even in engines without
@@ -408,6 +420,7 @@ try {
     // The explicit failed-Reset resource error was filtered above by its exact URL
     // and phase; every other browser error remains fatal to the later assertions.
     check(resets === 2 && !(await page.getByTestId('chat-log').innerText()).includes('delayed before Reset') && await page.getByTestId('evidence-decision').count() === 0 && await page.getByTestId('ro-empty').count() === 1, '[Reset integration] successful retry clears transcript, evidence and observability');
+    check(await page.getByTestId('chat-input').inputValue() === '', '[Reset integration] successful retry does not replay the earlier picker selection');
     await page.getByTestId('qc-open').click();
     await page.getByTestId('qc-brain').getByRole('button', { name: 'LangGraph', exact: true }).click();
     await page.keyboard.press('Escape');

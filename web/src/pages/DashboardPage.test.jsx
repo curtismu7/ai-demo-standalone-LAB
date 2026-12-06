@@ -284,9 +284,55 @@ describe("DashboardPage shared chat migration", () => {
     await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveValue("Check my balance"));
     expect(assistantTurn).not.toHaveBeenCalled();
     expect(screen.getByTestId("product-cards-empty")).toBeTruthy();
-    await user.click(screen.getByTestId("chat-input"));
+    expect(screen.getByTestId("chat-input")).toHaveFocus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(assistantTurn).toHaveBeenCalledWith("Check my balance"));
+  });
+
+  it("disables prompt selection while pending and never applies a disabled or Reset composer", async () => {
+    const user = userEvent.setup();
+    let answer;
+    assistantTurn.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const { rerender } = render(<DashboardPage story={STORY} resetting={false} />);
+    const picker = screen.getByRole("combobox", { name: "Choose a sample prompt" });
+    await user.selectOptions(picker, "Check my balance");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-busy");
+    expect(picker).toBeDisabled();
+    expect(screen.getByTestId("chat-input")).toBeDisabled();
+    rerender(<DashboardPage story={STORY} resetting={true} />);
+    expect(picker).toBeDisabled();
+    expect(screen.getByTestId("dashboard-session")).toHaveAttribute("inert");
+    await act(async () => answer(null));
+    expect(screen.getByTestId("chat-input")).toHaveValue("");
+  });
+
+  it("applies a new selection after successful Reset without replaying the old one", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<DashboardPage story={STORY} resetSignal={0} />);
+    const picker = screen.getByRole("combobox", { name: "Choose a sample prompt" });
+    await user.selectOptions(picker, "Check my balance");
+    rerender(<DashboardPage story={STORY} resetSignal={1} />);
+    const replacement = screen.getByTestId("chat-input");
+    expect(replacement).toHaveValue("");
+    expect(replacement).not.toHaveFocus();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Choose a sample prompt" }), "Check my balance");
+    expect(replacement).toHaveValue("Check my balance");
+  });
+
+  it("consumes an already applied prompt when Reset or mode replaces its session", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<DashboardPage story={STORY} resetSignal={0} />);
+    const picker = screen.getByRole("combobox", { name: "Choose a sample prompt" });
+    await user.selectOptions(picker, "Check my balance");
+    expect(screen.getByTestId("chat-input")).toHaveValue("Check my balance");
+    rerender(<DashboardPage story={STORY} resetSignal={1} resetting={true} />);
+    const replacement = screen.getByTestId("chat-input");
+    expect(replacement).toHaveValue("");
+    expect(replacement).not.toHaveFocus();
+    rerender(<DashboardPage story={STORY} resetSignal={1} resetting={false} />);
+    expect(replacement).toHaveValue("");
+    expect(replacement).not.toHaveFocus();
   });
 
   it("a mode transition invalidates the in-flight old response even before its replacement session mounts", async () => {

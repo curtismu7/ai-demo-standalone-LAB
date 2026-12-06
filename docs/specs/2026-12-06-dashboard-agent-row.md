@@ -14,9 +14,10 @@ Make the crowded AI Demo dashboard readable: replace the long wall of prompt but
 
 ## Unhappy paths
 - Repeated prompt selection: the native picker returns to its placeholder and can fill the same prompt again.
-- Use Cases handoff: it fills the same controlled input and does not fabricate a run.
-- Busy and Reset behavior: the vendored ChatPanel remains unchanged; its send/input guards and dashboard inert state are retained.
-- Phone / long prompt text: native options and a full-width composer do not introduce horizontal page overflow.
+- Use Cases handoff: it fills and focuses the same controlled input and does not fabricate a run.
+- Pending turn: the picker and vendored composer are disabled; no sample can be applied into a disabled input or silently discarded at completion.
+- Reset / mode replacement: a new ChatPanel consumes only requests made in its own session; an earlier selection is never replayed. Pending Reset rejects prefill, and replacement focus stays neutral.
+- Phone / long prompt text: the native picker has `width: 100%; max-width: 100%; min-width: 0`; options and the full-width composer do not introduce horizontal page overflow.
 
 ## Out of scope
 No shared/meta/submodule changes, vendored ChatPanel or AgentColumn changes, server/scenario changes, Real/tenant calls, deployment, merge, or new dependencies.
