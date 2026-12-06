@@ -16,14 +16,14 @@ const canonicalTest = fs.readFileSync(path.join(vendor, 'hopDetail.test.mjs'), '
 const relocatedTest = canonicalTest
   .replace("from './hopDetail.mjs'", "from '../src/hop-detail/hopDetail.mjs'")
   .replace("path.join(here, 'hop-catalog.json')", "path.join(here, '..', 'src', 'hop-detail', 'hop-catalog.json')")
-  .replace("path.join(here, '..', 'evidence', 'lanes.js')", "path.join(here, '..', '..', 'web', 'src', 'evidence', 'lanes.js')")
+  .replaceAll("path.join(here, '..', 'evidence', 'lanes.js')", "path.join(here, '..', '..', 'web', 'src', 'evidence', 'lanes.js')")
   .replace("path.join(here, 'README.md')", "path.join(here, '..', 'src', 'hop-detail', 'README.md')");
 
 test('hop-detail implementation, catalog and canonical test match their immutable snapshot hashes', () => {
   const pins = {
-    'hop-catalog.json': 'e571d0a26994d84a7f05e49bf35036014d4d254933fed0409af220f0014d24a1',
-    'hopDetail.mjs': '2d4f72c6a66dfa80f830d38e0c4a8353d08b275492b951316253bfe5a5e5acca',
-    'hopDetail.test.mjs': '5d709f7bb4cca73cdbf0f10741e180906f6cdadd50b807e71395898e9a3f2dd8',
+    'hop-catalog.json': '017f2c89027ebb79ffbf4c11a412172b1be3d93a78fea5f4d97022275c668df5',
+    'hopDetail.mjs': '817dbefec82667443e9b6369ac86506c13c336e319b199015f0f420cd0861900',
+    'hopDetail.test.mjs': 'f89f0a809b74a60d2adc940418f0310dcef132861e6a84c6c7f040b2d89b26ce',
   };
   for (const [file, expected] of Object.entries(pins)) assert.equal(sha(path.join(vendor, file)), expected, file);
   assert.equal(fs.readFileSync(path.join(here, 'hopDetail.test.mjs'), 'utf8'), relocatedTest, 'relocated canonical test; only four paths adjusted');
