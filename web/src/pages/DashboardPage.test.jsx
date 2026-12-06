@@ -242,16 +242,39 @@ describe("TalkTrackSection", () => {
 });
 
 describe("DashboardPage shared chat migration", () => {
-  it("uses the shared ChatPanel as the only composer", async () => {
+  it("uses a full-width agent row with a prompt dropdown and one shared composer", async () => {
     render(<DashboardPage story={STORY} />);
     await waitFor(() => expect(screen.getByTestId("chat-note").textContent).toContain("existing scenario executor"));
     expect(screen.getByTestId("chat-panel")).toBeTruthy();
     expect(screen.getByTestId("chat-input")).toBeTruthy();
     expect(screen.queryByTestId("composer-input")).toBeNull();
     expect(screen.getByTestId("agent-column")).toBeTruthy();
+    expect(screen.queryByTestId("agent-run")).toBeNull();
+    expect(screen.getByTestId("agent-run-rows")).toBeTruthy();
+    expect(screen.getByTestId("assistant-section").nextElementSibling).toBe(screen.getByTestId("evidence-row"));
     expect(screen.getByTestId("evidence-column")).toBeTruthy();
     expect(screen.getByTestId("evtab-sequence").getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByTestId("evtab-flow")).toBeNull();
+    expect(screen.queryByTestId("chat-starter")).toBeNull();
+    const picker = screen.getByRole("combobox", { name: "Choose a sample prompt" });
+    expect(picker.querySelectorAll("option")).toHaveLength(30); // 29 existing prompts + the heading
+    expect(picker.nextElementSibling).toBe(screen.getByTestId("chat-panel"));
+  });
+
+  it("a dropdown choice fills but does not send; Send runs it and a repeated choice works", async () => {
+    const user = userEvent.setup();
+    assistantTurn.mockResolvedValue({ ok: true, body: { run: { ...RUN, decision: "PERMIT" }, reply: { text: "Balance returned." } } });
+    render(<DashboardPage story={STORY} />);
+    const picker = screen.getByRole("combobox", { name: "Choose a sample prompt" });
+    for (let repeat = 0; repeat < 2; repeat += 1) {
+      await user.selectOptions(picker, "Check my balance");
+      expect(screen.getByTestId("chat-input")).toHaveValue("Check my balance");
+      expect(assistantTurn).toHaveBeenCalledTimes(repeat);
+      expect(picker).toHaveValue("");
+      await user.click(screen.getByTestId("chat-send"));
+      await waitFor(() => expect(assistantTurn).toHaveBeenCalledTimes(repeat + 1));
+    }
+    expect(assistantTurn).toHaveBeenLastCalledWith("Check my balance");
   });
 
   it("a Use Cases handoff prefills the one controlled input after Mock metadata mounts", async () => {
@@ -339,9 +362,9 @@ describe("DashboardPage", () => {
     expect(screen.getByTestId("dash-brand").textContent).toContain("Ask the airline agent");
     await waitFor(() => expect(screen.getByTestId("chat-note").textContent).toContain("existing scenario executor"));
   });
-  it("the airline starters show airline wording and no banking prompt", async () => {
+  it("the airline prompt dropdown shows airline wording and no banking prompt", async () => {
     render(<DashboardPage story={STORY} />);
-    expect(screen.getAllByTestId("chat-starter").some((b) => b.textContent === "Show my loyalty statement")).toBe(true);
+    expect(screen.getByRole("option", { name: "Show my loyalty statement" })).toBeTruthy();
     expect(screen.getByTestId("assistant-section").textContent).not.toMatch(/mortgage|branch hours|premium wire/i);
     await waitFor(() => expect(screen.getByTestId("chat-note").textContent).toContain("existing scenario executor"));
   });

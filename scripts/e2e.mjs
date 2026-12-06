@@ -110,10 +110,23 @@ try {
     check(await page.locator('[data-testid="chat-panel"]').count() === 1, `${tag} one shared ChatPanel`);
     check(await page.locator('[data-testid="composer"], [data-testid="composer-input"], [data-testid="dash-ask"]').count() === 0, `${tag} no second composer`);
     check(await page.getByTestId('evtab-sequence').getAttribute('aria-pressed') === 'true' && await page.getByTestId('evtab-flow').count() === 0, `${tag} Sequence is default; Flow is off`);
+    check(await page.getByTestId('chat-starter').count() === 0, `${tag} the prompt wall is replaced by a dropdown`);
+    check(await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).count() === 1, `${tag} one named sample-prompt dropdown`);
+    check(await page.getByTestId('agent-run').count() === 0 && await page.getByTestId('agent-run-rows').count() === 1, `${tag} the dashboard uses stacked rows, not AgentRunLayout`);
+    const rows = await page.evaluate(() => {
+      const agent = document.querySelector('[data-testid="assistant-section"]');
+      const evidence = document.querySelector('[data-testid="evidence-row"]');
+      const agentColumn = document.querySelector('[data-testid="agent-column"]');
+      const cs = getComputedStyle(agentColumn);
+      return { ordered: agent.getBoundingClientRect().bottom <= evidence.getBoundingClientRect().top, width: agent.getBoundingClientRect().width, evidenceWidth: evidence.getBoundingClientRect().width, position: cs.position, top: cs.top, maxHeight: cs.maxHeight };
+    });
+    check(rows.ordered && rows.position === 'static' && rows.top === 'auto' && rows.maxHeight === 'none', `${tag} agent is a normal full-width row above Evidence ${JSON.stringify(rows)}`);
     await page.screenshot({ path: path.join(shots, `empty-${scheme}-${width}.png`), fullPage: true });
-    await page.getByTestId('chat-starter').first().click();
+    await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).selectOption('Check my balance');
+    check(await page.getByTestId('chat-input').inputValue() === 'Check my balance' && await page.getByTestId('chat-msg-you').count() === 0, `${tag} choosing a prompt fills the composer without sending`);
+    await page.getByTestId('chat-send').click();
     await page.locator('[data-testid="chat-msg-agent"]').first().waitFor();
-    check((await page.getByTestId('chat-msg-you').last().innerText()).includes('Check my balance'), `${tag} a shared starter uses the same Send path`);
+    check((await page.getByTestId('chat-msg-you').last().innerText()).includes('Check my balance'), `${tag} a dropdown choice uses the same Send path`);
     const input = page.getByTestId('chat-input');
     await input.focus();
     await page.keyboard.type('Check my balance');
@@ -182,7 +195,17 @@ try {
     check(axes.length === 0, `${tag} axe: no A/AA violations ${JSON.stringify(axes)}`);
     if (width >= 900) await page.setViewportSize({ width: 900, height: initialHeight });
     else await page.setViewportSize({ width: 375, height: initialHeight });
-    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${tag} no horizontal scroll after resize`);
+    const overflow = await page.evaluate(() => ({
+      viewport: innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      offenders: [...document.querySelectorAll('body *')].map((el) => ({
+        element: el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '') + (el.classList.length ? `.${[...el.classList].join('.')}` : ''),
+        left: Math.round(el.getBoundingClientRect().left),
+        right: Math.round(el.getBoundingClientRect().right),
+        width: Math.round(el.getBoundingClientRect().width),
+      })).filter((r) => r.width > innerWidth + 1 || r.right > innerWidth + 1 || r.left < -1).slice(0, 12),
+    }));
+    check(overflow.documentWidth <= overflow.viewport + 1, `${tag} no horizontal scroll after resize ${JSON.stringify(overflow)}`);
     await page.screenshot({ path: path.join(shots, `dash-${scheme}-${width}-900-resize.png`), fullPage: true });
     await page.setViewportSize({ width, height: initialHeight });
     await page.getByTestId('chat-input').focus();
@@ -449,15 +472,20 @@ try {
     await page.screenshot({ path: path.join(shots, 'configured-sidecar-scripted-fallback.png'), fullPage: true });
     await page.close();
   }
-  // The visible starter list is the shared panel's empty state. Start a fresh view to exercise it too.
+  // A fresh view can select the same sample twice without auto-running either selection.
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
     await page.addInitScript(() => sessionStorage.setItem('aidemo-mode-seen-mock', '1'));
     await page.goto(base);
-    await page.getByTestId('chat-starter').first().waitFor();
-    await page.getByTestId('chat-starter').first().click();
-    await page.locator('[data-testid="chat-msg-agent"]').first().waitFor();
-    check((await page.getByTestId('chat-msg-you').innerText()).includes('Check my balance'), '[starter] a shared starter uses the same Send path');
+    const picker = page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true });
+    await picker.waitFor();
+    for (let repeat = 0; repeat < 2; repeat += 1) {
+      await picker.selectOption('Check my balance');
+      check(await page.getByTestId('chat-input').inputValue() === 'Check my balance' && await page.getByTestId('chat-msg-you').count() === repeat && await picker.inputValue() === '', `[dropdown] selection ${repeat + 1} fills the same shared composer without auto-running`);
+      await page.getByTestId('chat-send').click();
+      await page.locator('[data-testid="chat-msg-agent"]').nth(repeat).waitFor();
+    }
+    check((await page.getByTestId('chat-msg-you').last().innerText()).includes('Check my balance'), '[dropdown] a selected prompt uses the same Send path both times');
     await page.close();
   }
   {
@@ -472,7 +500,7 @@ try {
     });
     await page.addInitScript(() => sessionStorage.setItem('aidemo-mode-seen-mock', '1'));
     await page.goto(base + '/#/dashboard');
-    await page.getByTestId('chat-starter').first().waitFor();
+    await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).waitFor();
     await page.evaluate(() => { location.hash = '#/use-cases'; });
     await page.getByTestId('uc-launcher').waitFor({ timeout: 10000 });
     await page.waitForFunction(() => (document.querySelector('[data-testid="uc-rows"]')?.children.length ?? 0) > 50, null, { timeout: 15000 });

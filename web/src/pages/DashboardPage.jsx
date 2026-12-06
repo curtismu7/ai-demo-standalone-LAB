@@ -14,7 +14,6 @@ import TokenCardsPanel from "../components/TokenCardsPanel.jsx";
 import QuickConfigDialog, { readConfig } from "../components/QuickConfigDialog.jsx";
 import ChainMap from "../components/evidence/ChainMap.jsx";
 import { deriveChainSteps, readDensity, writeDensity } from "../components/evidence/chainSteps.js";
-import AgentRunLayout from "../agent-run/AgentRunLayout.jsx";
 import AgentColumn from "../agent-run/AgentColumn.jsx";
 import EvidenceColumn from "../agent-run/EvidenceColumn.jsx";
 import ChatPanel from "../chat-agent/ChatPanel.jsx";
@@ -25,7 +24,7 @@ import { nowOf } from "../agent-run/nowLine.js";
 
 const GREETING = "Sign in with your customer account to access travel features: bookings, loyalty, flight changes, and more. Or ask me about OAuth, PKCE, MCP, or how AI agents work.";
 
-// The 11 in-app chips: one per wired scenario. Airline wording where the copy allows —
+// The in-app sample prompts. Airline wording where the copy allows —
 // the matcher keys on intent, not on the tool name (which stays as the engine names it).
 const CHIPS = [
   { prompt: "Check my balance", label: "Balance read (delegated token)", ucId: "UC1" },
@@ -209,20 +208,42 @@ export function TalkTrackSection({ run }) {
 
 const SECTIONS = ["signin", "plan", "evidence", "products", "talk"];
 
-// The pinned ChatPanel has no draft prop. This sibling effect runs after its controlled
-// input exists, including when /api/info causes its keyed remount, and never sends it.
-export function ChatDraftBridge({ requestedUc, ready }) {
+// The pinned ChatPanel has no draft prop. This adapter fills its controlled input through
+// React's native setter, including after /api/info causes its keyed remount; it never sends.
+export function ChatDraftBridge({ requestedUc, ready, prompt = null, request = 0 }) {
   const consumed = useRef(false);
+  const appliedRequest = useRef(0);
   useEffect(() => {
-    if (consumed.current || !requestedUc || !ready) return;
     const chip = CHIPS.find((c) => c.ucId === requestedUc);
+    if (!consumed.current && requestedUc && ready && chip) {
+      const el = document.querySelector('[data-testid="chat-input"]');
+      if (el) {
+        consumed.current = true;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, chip.prompt);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+    if (!request || appliedRequest.current === request || !prompt) return;
     const el = document.querySelector('[data-testid="chat-input"]');
-    if (!chip || !el) return;
-    consumed.current = true;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, chip.prompt);
+    if (!el) return;
+    appliedRequest.current = request;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, prompt);
     el.dispatchEvent(new Event("input", { bubbles: true }));
-  }, [requestedUc, ready]);
+    el.focus();
+  }, [requestedUc, ready, prompt, request]);
   return null;
+}
+
+function SamplePromptPicker({ onPick }) {
+  return (
+    <select className="dash-prompt-picker" aria-label="Choose a sample prompt" value="" data-testid="prompt-select" onChange={(event) => {
+      const prompt = event.target.value;
+      if (prompt) onPick(prompt);
+    }}>
+      <option value="" disabled>Choose a sample prompt</option>
+      {CHIPS.map(({ prompt }) => <option key={prompt} value={prompt}>{prompt}</option>)}
+    </select>
+  );
 }
 
 export default function DashboardPage({ story, requestedUc, modeInfo: providedInfo = null, resetSignal = 0, resetGeneration = 0, resetting = false }) {
@@ -236,6 +257,7 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
   const [qcOpen, setQcOpen] = useState(false);
   const [cfg, setCfg] = useState(() => readConfig());
   const [replay, setReplay] = useState(0);
+  const [promptDraft, setPromptDraft] = useState({ prompt: null, request: 0 });
   const qcOpenerRef = useRef(null);
   const latest = results.at(-1);
   const run = latest?.run ?? null;
@@ -309,17 +331,19 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
       <p className="muted" data-testid="dash-brand">Ask the {story?.cast?.castBrand ?? "airline"} agent, watch each authorization step, and see the evidence behind every answer — one step at a time.</p>
       <StepTiles active={run ? "evidence" : "signin"} idPrefix="dash" />
       <div className="dash-qc-row"><button type="button" className="dash-qc-btn" onClick={() => setQcOpen(true)} ref={qcOpenerRef} data-testid="qc-open">Demo controls</button></div>
+      <div className="dash-agent-evidence" data-testid="agent-run-rows">
       <section id="dash-signin" aria-label="Sign in and ask" data-testid="assistant-section">
-        <AgentRunLayout
-          agent={<AgentColumn agent={{ initials: "AG", name: `${story?.cast?.castBrand ?? "Airline"} agent`, actingFor: "demoUser" }} status={status} now={nowOf(live)} turns={[]} starter={<><ChatPanel key={info.mode} mode={info.mode} meta={meta} starters={CHIPS.map((c) => c.prompt)} onSend={send} autoScroll={false} note={{ mock: "MOCK: the existing scenario executor answers; no model or network is called. Optional LangGraph planning never falls back to Anthropic.", real: "REAL chat is optional. The model calls only the existing lab scenario tool; evidence comes from its actual result. The key is write-only." }} /><ChatDraftBridge requestedUc={requestedUc} ready={meta !== null && (info.mode === "mock" || info.mode === "real")} /></>} />}
-          evidence={<EvidenceColumn hops={hops} shown={live.shown} started={live.revealed > 0} working={live.playing} JsonView={Json} decision={run ? { outcome: run.decision, text: run.reason } : null} verdictBy="PingOne Authorize" view={view} onView={setView} views={["sequence", "reel", "topology", "tokens"]} starterCast={[]} runKey={results.length} onReplay={onReplay} saveTurns={[]} tokenKinds={["token-exchange", "sign-in", "actor-token"]} holds="terminal">
-            <div id="dash-plan"><PlanSection run={run} brainUsed={brainUsed} /></div>
-            <RunObs head={lastAnswer ? headOf(lastAnswer) : null} />
-            <RealExchangePanel realAvailable={info.realAvailable} />
-            <details className="chain-map-details" open><summary>Token chain map</summary><div className="btn-row" role="group" aria-label="Chain map density" data-testid="density-toggle">{["detailed", "compact"].map((d) => <button key={d} type="button" aria-pressed={density === d} data-testid={`chain-density-${d}`} onClick={() => { setDensity(d); writeDensity(d); }}>{d === "detailed" ? "Detailed" : "Compact"}</button>)}</div><div data-density={density} className="chain-map-density"><ChainMap steps={deriveChainSteps(hops)} /></div></details>
-          </EvidenceColumn>}
-        />
+        <AgentColumn agent={{ initials: "AG", name: `${story?.cast?.castBrand ?? "Airline"} agent`, actingFor: "demoUser" }} status={status} now={nowOf(live)} turns={[]} folded={false} starter={<><SamplePromptPicker onPick={(prompt) => setPromptDraft((current) => ({ prompt, request: current.request + 1 }))} /><ChatPanel key={info.mode} mode={info.mode} meta={meta} onSend={send} autoScroll={false} note={{ mock: "MOCK: the existing scenario executor answers; no model or network is called. Optional LangGraph planning never falls back to Anthropic.", real: "REAL chat is optional. The model calls only the existing lab scenario tool; evidence comes from its actual result. The key is write-only." }} /><ChatDraftBridge requestedUc={requestedUc} ready={meta !== null && (info.mode === "mock" || info.mode === "real")} prompt={promptDraft.prompt} request={promptDraft.request} /></>} />
       </section>
+      <section className="dash-evidence-row" aria-label="Run evidence" data-testid="evidence-row">
+        <EvidenceColumn hops={hops} shown={live.shown} started={live.revealed > 0} working={live.playing} JsonView={Json} decision={run ? { outcome: run.decision, text: run.reason } : null} verdictBy="PingOne Authorize" view={view} onView={setView} views={["sequence", "reel", "topology", "tokens"]} starterCast={[]} runKey={results.length} onReplay={onReplay} saveTurns={[]} tokenKinds={["token-exchange", "sign-in", "actor-token"]} holds="terminal">
+          <div id="dash-plan"><PlanSection run={run} brainUsed={brainUsed} /></div>
+          <RunObs head={lastAnswer ? headOf(lastAnswer) : null} />
+          <RealExchangePanel realAvailable={info.realAvailable} />
+          <details className="chain-map-details" open><summary>Token chain map</summary><div className="btn-row" role="group" aria-label="Chain map density" data-testid="density-toggle">{["detailed", "compact"].map((d) => <button key={d} type="button" aria-pressed={density === d} data-testid={`chain-density-${d}`} onClick={() => { setDensity(d); writeDensity(d); }}>{d === "detailed" ? "Detailed" : "Compact"}</button>)}</div><div data-density={density} className="chain-map-density"><ChainMap steps={deriveChainSteps(hops)} /></div></details>
+        </EvidenceColumn>
+      </section>
+      </div>
       <div id="dash-evidence"><EvidenceSection run={run} cfg={cfg} /></div>
       <div id="dash-products"><ProductsSection run={run} /></div>
       <div id="dash-talk"><TalkTrackSection run={run} /></div>

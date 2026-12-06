@@ -13,3 +13,7 @@
 }
 .dash-qc-btn:hover { border-color: var(--accent, var(--css-app-c0)); }
 .dashboard-page--white { background: var(--th-bg-card); color: var(--th-text); }
+
+/* Owner-scoped prompt control; the stacked layout override lives in final-ui.css so it
+   follows the immutable agent stylesheet. */
+.dash-prompt-picker { width: 100%; min-height: 40px; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 6px 10px; font-size: var(--fs-sm); }
