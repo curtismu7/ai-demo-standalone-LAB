@@ -307,6 +307,52 @@ describe("DashboardPage shared chat migration", () => {
     expect(screen.getByTestId("chat-input")).toHaveValue("");
   });
 
+  it("keeps selection locked through a failed Reset until the still-pending turn completes", async () => {
+    const user = userEvent.setup();
+    let answer;
+    assistantTurn.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const { rerender } = render(<DashboardPage story={STORY} resetting={false} />);
+    await user.type(screen.getByTestId("chat-input"), "pending through Reset");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-busy");
+    rerender(<DashboardPage story={STORY} resetting={true} />);
+    rerender(<DashboardPage story={STORY} resetting={false} />); // failed Reset: same session and still-pending ChatPanel
+    expect(screen.getByTestId("chat-input")).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Choose a sample prompt" })).toBeDisabled();
+    await act(async () => answer({ ok: false, body: { message: "The pending turn failed." } }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Choose a sample prompt" })).toBeEnabled());
+    await user.selectOptions(screen.getByRole("combobox", { name: "Choose a sample prompt" }), "Check my balance");
+    await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveValue("Check my balance"));
+  });
+
+  it("does not replay a consumed Use Cases handoff into a Reset replacement", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<DashboardPage story={STORY} requestedUc="UC1" resetSignal={0} modeInfo={{ mode: "mock", realAvailable: true }} />);
+    await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveValue("Check my balance"));
+    rerender(<DashboardPage story={STORY} requestedUc="UC1" resetSignal={1} modeInfo={{ mode: "mock", realAvailable: true }} />);
+    const replacement = screen.getByTestId("chat-input");
+    expect(replacement).toHaveValue("");
+    expect(replacement).not.toHaveFocus();
+    await user.type(replacement, "Keep this new-session draft");
+    expect(replacement).toHaveValue("Keep this new-session draft");
+  });
+
+  it("does not replace a new mode draft with a consumed Use Cases handoff", async () => {
+    const user = userEvent.setup();
+    const api = await import("../api");
+    let metadata;
+    api.chatMeta.mockReturnValue(new Promise((resolve) => { metadata = resolve; }));
+    const { rerender } = render(<DashboardPage story={STORY} requestedUc="UC1" resetSignal={0} modeInfo={{ mode: "mock", realAvailable: true }} />);
+    await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveValue("Check my balance"));
+    rerender(<DashboardPage story={STORY} requestedUc="UC1" resetSignal={0} modeInfo={{ mode: "real", realAvailable: true }} />);
+    const replacement = screen.getByTestId("chat-input");
+    await user.type(replacement, "Keep this new-mode draft");
+    await act(async () => { replacement.blur(); metadata({ agent: { configured: false } }); });
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Choose a sample prompt" })).toBeEnabled());
+    expect(replacement).toHaveValue("Keep this new-mode draft");
+    expect(replacement).not.toHaveFocus(); // metadata must not repeat the old prefill's focus effect
+  });
+
   it("applies a new selection after successful Reset without replaying the old one", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<DashboardPage story={STORY} resetSignal={0} />);

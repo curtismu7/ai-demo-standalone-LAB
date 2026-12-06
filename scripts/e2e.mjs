@@ -405,13 +405,19 @@ try {
     });
     check(await page.evaluate(({ brain, rfc }) => localStorage.getItem('cal.dash.cfg.brain') === brain && localStorage.getItem('cal.dash.cfg.rfc') === rfc, beforeResetCfg) && await page.getByTestId('qc-rfc').isChecked() === false && await page.getByTestId('qc-brain').getByRole('button', { name: 'Scripted', exact: true }).getAttribute('aria-pressed') === 'true', '[Reset integration] already-open portaled Demo controls retain brain/evidence settings while pending');
     await page.screenshot({ path: path.join(shots, 'reset-pending-demo-controls.png'), fullPage: true });
-    releaseTurn();
-    await page.waitForTimeout(250);
-    check(turns === 1 && !(await page.getByTestId('chat-log').innerText()).includes('STALE Reset response'), '[Reset integration] delayed completion and synthetic input cannot append or send while Reset is pending');
+    // Finish Reset before the turn: Reset's generation invalidation prevents the old
+    // completion appending, while the pinned panel must retain its own genuine busy state.
     releaseReset();
     await page.getByTestId('reset-pending').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => document.querySelector('[data-testid="reset-message"]')?.textContent.includes('dashboard was not cleared'));
-    check(resets === 1 && intentionalResetError && errors.length === 0 && await page.getByTestId('chat-input').isEnabled(), `[Reset integration] repeated clicks share one failed request, disclose its intended 500 exactly once, and release the dashboard honestly ${JSON.stringify(errors)}`);
+    check(resets === 1 && intentionalResetError && errors.length === 0 && await page.getByTestId('chat-input').isDisabled() && await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).isDisabled(), `[Reset integration] failed Reset preserves the original busy turn and keeps picker/input disabled ${JSON.stringify(errors)}`);
+    releaseTurn();
+    await page.getByTestId('chat-busy').waitFor({ state: 'hidden' });
+    check(turns === 1 && !(await page.getByTestId('chat-log').innerText()).includes('STALE Reset response'), '[Reset integration] delayed completion and synthetic input cannot append or send while Reset is pending');
+    await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).waitFor();
+    check(await page.getByTestId('chat-input').isEnabled() && await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).isEnabled(), '[Reset integration] only the original failed-Reset busy turn releases selection after failed Reset');
+    await page.getByRole('combobox', { name: 'Choose a sample prompt', exact: true }).selectOption('Check my balance');
+    check(await page.getByTestId('chat-input').inputValue() === 'Check my balance', '[Reset integration] the next prompt fills after failed Reset, never being discarded by a disabled composer');
     await page.getByTestId('qc-brain').getByRole('button', { name: 'LangGraph', exact: true }).click();
     await page.waitForFunction(() => localStorage.getItem('cal.dash.cfg.brain') === 'langgraph');
     await page.keyboard.press('Escape');

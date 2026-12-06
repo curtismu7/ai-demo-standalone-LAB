@@ -16,7 +16,7 @@ Make the crowded AI Demo dashboard readable: replace the long wall of prompt but
 - Repeated prompt selection: the native picker returns to its placeholder and can fill the same prompt again.
 - Use Cases handoff: it fills and focuses the same controlled input and does not fabricate a run.
 - Pending turn: the picker and vendored composer are disabled; no sample can be applied into a disabled input or silently discarded at completion.
-- Reset / mode replacement: a new ChatPanel consumes only requests made in its own session; an earlier selection is never replayed. Pending Reset rejects prefill, and replacement focus stays neutral.
+- Reset / mode replacement: a new ChatPanel consumes only requests made in its own session; earlier picker and Use Cases selections are never replayed. A failed Reset keeps the original pending request and its picker/input guards until that request completes. Pending Reset rejects prefill, and replacement focus stays neutral; legitimate new-session typing retains ordinary input focus.
 - Phone / long prompt text: the native picker has `width: 100%; max-width: 100%; min-width: 0`; options and the full-width composer do not introduce horizontal page overflow.
 
 ## Out of scope

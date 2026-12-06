@@ -210,17 +210,17 @@ const SECTIONS = ["signin", "plan", "evidence", "products", "talk"];
 
 // The pinned ChatPanel has no draft prop. This adapter fills its controlled input through
 // React's native setter, including after /api/info causes its keyed remount; it never sends.
-export function DashboardChat({ info, meta, requestedUc, resetting, promptDraft, busy, onPick, onSend, session }) {
+export function DashboardChat({ info, meta, requestedUc, resetting, promptDraft, busy, onPick, onSend, onUcConsumed, session }) {
   return (
     <>
       <SamplePromptPicker disabled={resetting || busy || meta === null} onPick={onPick} />
       <ChatPanel key={info.mode} mode={info.mode} meta={meta} onSend={onSend} autoScroll={false} note={{ mock: "MOCK: the existing scenario executor answers; no model or network is called. Optional LangGraph planning never falls back to Anthropic.", real: "REAL chat is optional. The model calls only the existing lab scenario tool; evidence comes from its actual result. The key is write-only." }} />
-      <ChatDraftBridge key={`${info.mode}-${session}`} requestedUc={requestedUc} ready={meta !== null && (info.mode === "mock" || info.mode === "real")} prompt={promptDraft.prompt} request={promptDraft.request} disabled={resetting} />
+      <ChatDraftBridge key={`${info.mode}-${session}`} requestedUc={requestedUc} ready={meta !== null && (info.mode === "mock" || info.mode === "real")} prompt={promptDraft.prompt} request={promptDraft.request} disabled={resetting} onUcConsumed={onUcConsumed} />
     </>
   );
 }
 
-export function ChatDraftBridge({ requestedUc, ready, prompt = null, request = 0, disabled = false }) {
+export function ChatDraftBridge({ requestedUc, ready, prompt = null, request = 0, disabled = false, onUcConsumed = () => {} }) {
   const consumed = useRef(false);
   const appliedRequest = useRef(request); // a replacement session never replays its parent's old request
   useEffect(() => {
@@ -234,11 +234,14 @@ export function ChatDraftBridge({ requestedUc, ready, prompt = null, request = 0
       if (focus) el.focus();
       return true;
     };
-    if (!consumed.current && requestedUc && ready && chip && fill(chip.prompt, true)) consumed.current = true;
+    if (!consumed.current && requestedUc && ready && chip && fill(chip.prompt, true)) {
+      consumed.current = true;
+      onUcConsumed(requestedUc); // the parent remembers this across keyed replacement sessions
+    }
     if (!request || appliedRequest.current === request || !prompt) return;
     // Never consume a selection before the actual, enabled controlled input accepts it.
     if (fill(prompt, true)) appliedRequest.current = request;
-  }, [requestedUc, ready, prompt, request, disabled]);
+  }, [requestedUc, ready, prompt, request, disabled, onUcConsumed]);
   return null;
 }
 
@@ -266,6 +269,7 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
   const [cfg, setCfg] = useState(() => readConfig());
   const [replay, setReplay] = useState(0);
   const [promptDraft, setPromptDraft] = useState({ prompt: null, request: 0 });
+  const [consumedUc, setConsumedUc] = useState(null);
   const [composerBusy, setComposerBusy] = useState(false);
   const qcOpenerRef = useRef(null);
   const latest = results.at(-1);
@@ -292,10 +296,13 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
   const previousResetGeneration = useRef(resetGeneration);
   const previousResetSignal = useRef(resetSignal);
   if (previousMode.current !== info.mode || previousResetGeneration.current !== resetGeneration) {
-    // Invalidate before committing the replacement mode/session; a later promise cannot restore it.
+    // Invalidate results before committing the reset/mode generation. If Reset fails, the retained
+    // panel still owns activeSend and releases selection only after its original completion.
     requestGeneration.current += 1;
-    activeSend.current += 1;
-    setComposerBusy(false);
+    if (previousMode.current !== info.mode || resetSignal !== previousResetSignal.current) {
+      activeSend.current += 1;
+      setComposerBusy(false);
+    }
     if (previousMode.current !== info.mode || previousResetSignal.current !== resetSignal) {
       setResults([]); // failed Reset keeps completed evidence; only a mode switch or successful Reset clears it
       setQcOpen(false);
@@ -328,9 +335,6 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
     }
   }, [info.mode, cfg.brain, brainAvailable, resetting]);
   useEffect(() => {
-    setComposerBusy(false); // a replacement pinned panel starts with no request of its own
-  }, [info.mode, resetSignal, resetting]);
-  useEffect(() => {
     // The pinned ChatPanel has no focusable descendant until its form is reached. A native
     // focus proxy keeps the transcript and its scroll container in the normal Tab order.
     const log = document.querySelector('[data-testid="chat-log"]');
@@ -355,7 +359,7 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
       <div className="dash-qc-row"><button type="button" className="dash-qc-btn" onClick={() => setQcOpen(true)} ref={qcOpenerRef} data-testid="qc-open">Demo controls</button></div>
       <div className="dash-agent-evidence" data-testid="agent-run-rows">
       <section id="dash-signin" aria-label="Sign in and ask" data-testid="assistant-section">
-        <AgentColumn agent={{ initials: "AG", name: `${story?.cast?.castBrand ?? "Airline"} agent`, actingFor: "demoUser" }} status={status} now={nowOf(live)} turns={[]} folded={false} starter={<DashboardChat key={`${info.mode}-${resetSignal}`} info={info} meta={meta} requestedUc={requestedUc} resetting={resetting} promptDraft={promptDraft} busy={promptDisabled} onPick={(prompt) => setPromptDraft((current) => ({ prompt, request: current.request + 1 }))} onSend={send} session={resetSignal} />} />
+        <AgentColumn agent={{ initials: "AG", name: `${story?.cast?.castBrand ?? "Airline"} agent`, actingFor: "demoUser" }} status={status} now={nowOf(live)} turns={[]} folded={false} starter={<DashboardChat key={`${info.mode}-${resetSignal}`} info={info} meta={meta} requestedUc={consumedUc === requestedUc ? null : requestedUc} resetting={resetting} promptDraft={promptDraft} busy={promptDisabled} onPick={(prompt) => setPromptDraft((current) => ({ prompt, request: current.request + 1 }))} onSend={send} onUcConsumed={setConsumedUc} session={resetSignal} />} />
       </section>
       <section className="dash-evidence-row" aria-label="Run evidence" data-testid="evidence-row">
         <EvidenceColumn hops={hops} shown={live.shown} started={live.revealed > 0} working={live.playing} JsonView={Json} decision={run ? { outcome: run.decision, text: run.reason } : null} verdictBy="PingOne Authorize" view={view} onView={setView} views={["sequence", "reel", "topology", "tokens"]} starterCast={[]} runKey={results.length} onReplay={onReplay} saveTurns={[]} tokenKinds={["token-exchange", "sign-in", "actor-token"]} holds="terminal">
