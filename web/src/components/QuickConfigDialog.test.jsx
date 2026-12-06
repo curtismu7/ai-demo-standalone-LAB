@@ -43,6 +43,26 @@ describe("QuickConfigDialog", () => {
     expect(onChange).toHaveBeenCalledWith("view", "sequence");
   });
 
+  test("Reset pending makes every setting inert, retains its value and writes no preference", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<QuickConfigDialog isOpen disabled onClose={() => {}} config={CFG({ brain: "scripted", rfc: false })} onChange={onChange} />);
+    const body = screen.getByTestId("quick-config-body");
+    expect(body.hasAttribute("inert")).toBe(true);
+    expect(screen.getByRole("status").textContent).toContain("Reset is pending");
+    const langGraph = screen.getByRole("button", { name: "LangGraph", exact: true });
+    const rfc = screen.getByTestId("qc-rfc");
+    // The inert attribute protects production even though jsdom does not emulate that interaction.
+    expect(langGraph.getAttribute("aria-pressed")).toBe("false");
+    expect(rfc.checked).toBe(false);
+    await user.click(langGraph).catch(() => {});
+    await user.click(rfc).catch(() => {});
+    expect(onChange).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem("cal.dash.cfg.brain")).toBeNull();
+    expect(window.localStorage.getItem("cal.dash.cfg.rfc")).toBeNull();
+    expect(body.hasAttribute("inert")).toBe(true);
+  });
+
   test("storage-throws degrade to defaults (readConfig never throws)", () => {
     const own = Object.getOwnPropertyDescriptor(window, "localStorage");
     Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new Error("blocked"); } });

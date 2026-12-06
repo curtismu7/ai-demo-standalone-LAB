@@ -249,6 +249,9 @@ try {
   // response here is same-origin stub data; no Real model, tenant or sidecar is contacted.
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+    const errors = [];
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript(() => { sessionStorage.setItem('aidemo-mode-seen-mock', '1'); sessionStorage.setItem('aidemo-mode-seen-real', '1'); });
     let currentMode = 'mock';
     const selections = []; const mocks = []; const reals = [];
@@ -300,6 +303,7 @@ try {
     check(selections.join('>') === 'real>mock' && reals.length === 1 && mocks.join('|') === 'Check my balance|Check my balance', '[mode integration] both header selections and both send directions used their new routes');
     check(!(await page.getByTestId('chat-log').innerText()).includes('STALE Real response') && (await page.getByTestId('chat-log').innerText()).includes('Fresh Mock answer after switching back') && await page.getByTestId('evidence-decision').count() === 1, '[mode integration] delayed Real completion cannot append into the new Mock session');
     check(await page.evaluate(() => location.hash) === '#/dashboard', '[mode integration] neither header selection remounts or navigates the route');
+    check(errors.length === 0, `[mode integration] no browser errors during mode replacement ${JSON.stringify(errors)}`);
     await page.screenshot({ path: path.join(shots, 'mode-switch-stale-response.png'), fullPage: true });
     await page.close();
   }
@@ -307,16 +311,29 @@ try {
   // and only then clears the dashboard and observability after server success.
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+    const errors = [];
+    let intentionalResetError = false;
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return;
+      // The only expected error is the explicit HTTP 500 failed-Reset probe below.
+      // Filter by its network location, never a blanket clear of accumulated errors.
+      if (resets === 1 && message.location().url.endsWith('/api/reset')) intentionalResetError = true;
+      else errors.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript(() => sessionStorage.setItem('aidemo-mode-seen-mock', '1'));
     let releaseTurn; let releaseReset;
     const pendingTurn = new Promise((resolve) => { releaseTurn = resolve; });
     const pendingReset = new Promise((resolve) => { releaseReset = resolve; });
-    let turns = 0; let resets = 0;
+    let turns = 0; let resets = 0; const brainTurns = [];
     await page.route(/\/api\/assistant\/turn$/, async (route) => {
+      const body = route.request().postDataJSON();
+      if (body.brain === 'langgraph') { brainTurns.push(body); return route.continue(); }
       turns += 1;
       await pendingTurn;
       await route.fulfill({ json: { handling: 'in-app', brain: 'scripted', reply: { text: 'STALE Reset response must not appear', by: 'agent', outcome: 'UNKNOWN' } } });
     });
+    await page.route(/\/api\/assistant\/brain$/, (route) => route.fulfill({ json: { available: true, tools: ['get_balance'] } }));
     await page.route(/\/api\/reset$/, async (route) => {
       resets += 1;
       if (resets === 1) { await pendingReset; await route.fulfill({ status: 500, json: { error: 'stubbed reset failure' } }); }
@@ -327,6 +344,10 @@ try {
     await page.getByTestId('chat-input').fill('delayed before Reset');
     await page.getByTestId('chat-send').click();
     await page.getByTestId('chat-busy').waitFor();
+    // The controls portal lives outside the inert dashboard session: it must be inert too,
+    // not merely covered by the claim that new dashboard changes are disabled during Reset.
+    await page.getByTestId('qc-open').click();
+    await page.getByTestId('qc-brain').getByRole('button', { name: 'Scripted', exact: true }).waitFor();
     await page.evaluate(() => {
       const reset = document.querySelector('[data-testid="reset"]');
       reset.click(); reset.click(); reset.click();
@@ -338,19 +359,66 @@ try {
     });
     await page.getByTestId('reset-pending').waitFor();
     await page.waitForFunction(() => document.querySelector('[data-testid="dashboard-session"]')?.hasAttribute('inert'));
+    await page.waitForFunction(() => document.querySelector('[data-testid="quick-config-body"]')?.hasAttribute('inert'));
+    const beforeResetCfg = await page.evaluate(() => ({ brain: localStorage.getItem('cal.dash.cfg.brain'), rfc: localStorage.getItem('cal.dash.cfg.rfc') }));
+    await page.evaluate(() => {
+      // Synthetic events deliberately exercise the handlers even in engines without
+      // native inert dispatch filtering; the setter must not mutate or persist either way.
+      document.querySelector('[data-testid="qc-brain"] button:last-child')?.click();
+      document.querySelector('[data-testid="qc-rfc"]')?.click();
+    });
+    check(await page.evaluate(({ brain, rfc }) => localStorage.getItem('cal.dash.cfg.brain') === brain && localStorage.getItem('cal.dash.cfg.rfc') === rfc, beforeResetCfg) && await page.getByTestId('qc-rfc').isChecked() === false && await page.getByTestId('qc-brain').getByRole('button', { name: 'Scripted', exact: true }).getAttribute('aria-pressed') === 'true', '[Reset integration] already-open portaled Demo controls retain brain/evidence settings while pending');
+    await page.screenshot({ path: path.join(shots, 'reset-pending-demo-controls.png'), fullPage: true });
     releaseTurn();
     await page.waitForTimeout(250);
     check(turns === 1 && !(await page.getByTestId('chat-log').innerText()).includes('STALE Reset response'), '[Reset integration] delayed completion and synthetic input cannot append or send while Reset is pending');
     releaseReset();
     await page.getByTestId('reset-pending').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => document.querySelector('[data-testid="reset-message"]')?.textContent.includes('dashboard was not cleared'));
-    check(resets === 1 && await page.getByTestId('chat-input').isEnabled(), '[Reset integration] repeated clicks share one failed request and release the dashboard honestly');
+    check(resets === 1 && intentionalResetError && errors.length === 0 && await page.getByTestId('chat-input').isEnabled(), `[Reset integration] repeated clicks share one failed request, disclose its intended 500 exactly once, and release the dashboard honestly ${JSON.stringify(errors)}`);
+    await page.getByTestId('qc-brain').getByRole('button', { name: 'LangGraph', exact: true }).click();
+    await page.waitForFunction(() => localStorage.getItem('cal.dash.cfg.brain') === 'langgraph');
+    await page.keyboard.press('Escape');
     await page.getByTestId('reset').click();
     await page.waitForFunction(() => document.querySelector('[data-testid="reset-message"]')?.textContent.includes('back to defaults'));
+    // The explicit failed-Reset resource error was filtered above by its exact URL
+    // and phase; every other browser error remains fatal to the later assertions.
     check(resets === 2 && !(await page.getByTestId('chat-log').innerText()).includes('delayed before Reset') && await page.getByTestId('evidence-decision').count() === 0 && await page.getByTestId('ro-empty').count() === 1, '[Reset integration] successful retry clears transcript, evidence and observability');
+    await page.getByTestId('qc-open').click();
+    await page.getByTestId('qc-brain').getByRole('button', { name: 'LangGraph', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.getByTestId('chat-input').fill('Check my balance');
+    await page.getByTestId('chat-send').click();
+    await page.getByTestId('chat-msg-you').last().waitFor();
+    await page.getByTestId('chat-msg-agent').last().waitFor();
+    await page.getByTestId('evidence-decision').waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-testid="brain-label"]')?.textContent === 'Scripted');
+    check(brainTurns.length === 1 && brainTurns[0].brain === 'langgraph' && (await page.getByTestId('brain-label').innerText()) === 'Scripted', '[Reset integration] restored Demo controls select the actual brain route after successful Reset');
     await page.goto(base + '/#/observability');
+    // Start the previous run-log request after navigation so the first GET has a full
+    // post-Reset row. The subsequent successful Reset replaces the effect and its answer.
+    let runRequests = 0; let releaseRunLog;
+    const pendingRunLog = new Promise((resolve) => { releaseRunLog = resolve; });
+    let emptyAnswered = false;
+    await page.route(/\/api\/runs$/, async (route) => {
+      runRequests += 1;
+      if (runRequests === 1) {
+        await pendingRunLog;
+        await route.fulfill({ json: { runs: [{ at: '2026-12-06T00:00:00Z', tool: 'pre-reset', decision: 'PERMIT', reason: 'STALE pre-Reset audit row' }] } });
+      } else {
+        await route.fulfill({ json: { runs: [] } });
+        emptyAnswered = true;
+      }
+    });
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('[data-testid="observability-page"]'));
+    await page.waitForRequest(/\/api\/runs$/); // the pre-Reset request is now genuinely in flight
+    await page.getByTestId('reset').click();
     await page.getByTestId('runs-empty').waitFor();
-    check((await page.getByTestId('runs-empty').innerText()).includes('No runs'), '[Reset integration] the observability route has no retained run after Reset');
+    releaseRunLog();
+    await page.waitForTimeout(250);
+    check(emptyAnswered && (await page.getByTestId('runs-empty').innerText()).includes('No runs') && await page.getByText('STALE pre-Reset audit row', { exact: true }).count() === 0 && errors.length === 0, `[Reset integration] a lingering pre-Reset run-log response cannot restore the old audit table ${JSON.stringify(errors)}`);
+    await page.screenshot({ path: path.join(shots, 'observability-reset-race.png'), fullPage: true });
     await page.close();
   }
   // A configured but failed LangGraph sidecar falls back on the SERVER. The label

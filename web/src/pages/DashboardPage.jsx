@@ -326,7 +326,7 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
       <p className="muted">Run a real use case from <a href="#/use-cases">Use Cases</a> to resolve an obligation (consent, MFA, CIBA) with its receipt. Product roles are illustrative Mock cast; <b>PingOne versus PingFederate as the IdP is not a sign-in configuration decision made by this lab.</b></p>
       </div>
       {resetting && <p role="status" data-testid="reset-pending">Reset pending. Sending and new dashboard changes are disabled.</p>}
-      <QuickConfigDialog isOpen={qcOpen} onClose={closeQc} config={cfg} onChange={(key, value) => setCfg((c) => ({ ...c, [key]: value }))} brainAvailable={brainAvailable} />
+      <QuickConfigDialog isOpen={qcOpen} onClose={closeQc} config={cfg} onChange={(key, value) => setCfg((c) => ({ ...c, [key]: value }))} brainAvailable={brainAvailable} disabled={resetting} />
     </div>
   );
 }
