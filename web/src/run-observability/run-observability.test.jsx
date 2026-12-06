@@ -14,6 +14,18 @@ describe("RunObservability", () => {
     expect(screen.getByText("Excerpt of this run's logs. Ids, tokens and addresses are masked.")).toBeInTheDocument();
   });
 
+  test("static event summaries have no invalid aria-label; glyphs retain their accessible event names and count", () => {
+    render(<RunObservability record={mockRecord} source="mock" />);
+    const marks = [...document.querySelectorAll(".ro-marks")];
+    expect(marks).toHaveLength(6);
+    marks.forEach((mark) => expect(mark).not.toHaveAttribute("aria-label"));
+    const count = Number(document.querySelector('[data-testid="ro-lane-person"] .ro-marks').children.length);
+    expect(screen.getByTestId("ro-lane-person").querySelector(".ro-marks").children).toHaveLength(count);
+    const glyphs = within(screen.getByTestId("ro-lane-person")).getAllByRole("img");
+    expect(glyphs).toHaveLength(count);
+    glyphs.forEach((glyph) => expect(glyph).toHaveAccessibleName(/^(allowed|refused|blocked|info) at /));
+  });
+
   test("no record yet: an explicit empty state, no table", () => {
     render(<RunObservability record={null} source="real" />);
     expect(screen.getByTestId("ro-empty")).toHaveTextContent(/Run the demo/);

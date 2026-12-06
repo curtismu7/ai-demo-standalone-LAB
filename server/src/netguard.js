@@ -5,8 +5,10 @@
 import dns from 'node:dns';
 import net from 'node:net';
 import dgram from 'node:dgram';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { isLoopbackHost } from './safety.js';
-import { realEndpointHosts } from './config.js';
+import { agentConfig } from './chatAgent.js';
+import { modeFrom } from './config.js';
 
 let active = null;
 
@@ -27,7 +29,7 @@ export function installNetguard({ outboundAllow = [] } = {}) {
   const savedResolvers = [];
   const blockedResolver = (label, name, target) => function guardedResolve(host, ...rest) {
     const h = String(host);
-    if (isLoopbackHost(h) || allowedHost(outboundAllow, h)) return target.apply(this, [host, ...rest]);
+    if (isLoopbackHost(h) || allowedWithPermits(outboundAllow, h)) return target.apply(this, [host, ...rest]);
     attempts.push(`dns:${h}`);
     const err = new Error(`network blocked: ${h}`);
     const cb = rest.find((r) => typeof r === 'function');
@@ -52,13 +54,13 @@ export function installNetguard({ outboundAllow = [] } = {}) {
   };
   net.Socket.prototype.connect = function guardedConnect(...args) {
     const host = hostOf(args);
-    if (!isLoopbackHost(host) && !allowedHost(outboundAllow, host)) { attempts.push(`socket:${host}`); throw new Error(`network blocked: ${host}`); }
+    if (!isLoopbackHost(host) && !allowedWithPermits(outboundAllow, host)) { attempts.push(`socket:${host}`); throw new Error(`network blocked: ${host}`); }
     return real.connect.apply(this, args);
   };
   dns.lookup = function guardedLookup(host, ...rest) {
     // listen() resolves its bind address through lookup. A wildcard bind (the container's AIDEMOLAB_BIND=0.0.0.0) is not outbound,
     // and connecting to it is still refused by the socket guard above, so only the lookup is allowed.
-    if (!isLoopbackHost(host) && host !== '0.0.0.0' && host !== '::' && !allowedHost(outboundAllow, host)) {
+    if (!isLoopbackHost(host) && host !== '0.0.0.0' && host !== '::' && !allowedWithPermits(outboundAllow, host)) {
       attempts.push(`dns:${host}`);
       const cb = rest.find((r) => typeof r === 'function');
       return cb?.(new Error(`network blocked: ${host}`));
@@ -66,12 +68,12 @@ export function installNetguard({ outboundAllow = [] } = {}) {
     return real.lookup.call(dns, host, ...rest);
   };
   dns.promises.lookup = async function guardedPromiseLookup(host, ...rest) {
-    if (!isLoopbackHost(host) && host !== '0.0.0.0' && host !== '::' && !allowedHost(outboundAllow, host)) { attempts.push(`dns:${host}`); throw new Error(`network blocked: ${host}`); }
+    if (!isLoopbackHost(host) && host !== '0.0.0.0' && host !== '::' && !allowedWithPermits(outboundAllow, host)) { attempts.push(`dns:${host}`); throw new Error(`network blocked: ${host}`); }
     return real.plookup.call(dns.promises, host, ...rest);
   };
   globalThis.fetch = async function guardedFetch(input, init) {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-    if (!isLoopbackHost(url.hostname) && !allowedHost(outboundAllow, url.hostname)) { attempts.push(`fetch:${url.hostname}`); throw new Error(`network blocked: ${url.hostname}`); }
+    if (!isLoopbackHost(url.hostname) && !allowedWithPermits(outboundAllow, url.hostname)) { attempts.push(`fetch:${url.hostname}`); throw new Error(`network blocked: ${url.hostname}`); }
     return real.fetch(input, init);
   };
   dgram.Socket.prototype.send = function guardedSend(...args) {
@@ -79,7 +81,7 @@ export function installNetguard({ outboundAllow = [] } = {}) {
     const rest = args.slice(1);
     const addr = typeof rest[1] === 'number' ? rest[3] : rest[1];
     // No address means Node's own loopback default (an unconnected socket); a non-string, non-function address is refused.
-    const ok = addr === undefined || typeof addr === 'function' || (typeof addr === 'string' && (isLoopbackHost(addr) || allowedHost(outboundAllow, addr)));
+    const ok = addr === undefined || typeof addr === 'function' || (typeof addr === 'string' && (isLoopbackHost(addr) || allowedWithPermits(outboundAllow, addr)));
     if (!ok) { attempts.push(`udp:${addr}`); throw new Error(`network blocked: ${addr}`); }
     return real.send.apply(this, args);
   };
@@ -97,6 +99,18 @@ export function installNetguard({ outboundAllow = [] } = {}) {
 
 // Proves the guard works by trying to leave and checking that every attempt is refused and recorded.
 // Installs the guard if it is not already on. Returns { ok, blocked, detail }. Never touches the network: the guard throws first.
+export async function withAgentPermit(fn, env = process.env) {
+  if (modeFrom(env) !== 'real' || !agentConfig(env, { envPrefix: 'AIDEMOLAB' }).configured) {
+    throw new Error('A model permit exists only during a configured Real chat turn.');
+  }
+  // Async-local scope: a concurrent Mock request or unrelated task never inherits this permit.
+  // Nothing is added to the process-wide allowlist, before, during or after the turn.
+  return agentPermitContext.run('api.anthropic.com', fn);
+}
+
+const agentPermitContext = new AsyncLocalStorage();
+const allowedWithPermits = (allow, host) => allowedHost([...allow, agentPermitContext.getStore()].filter(Boolean), host);
+
 export async function netguardSelfTest() {
   const guard = installNetguard();
   const before = guard.attempts.length;

@@ -3,11 +3,11 @@
 // Pure functions, no I/O — the routes call these before responding, so the UI renders
 // the same shapes AI-DEMO2's TokenChainPanel does without learning a second format.
 
-import { enrichHop, validateHop } from './vendor/hopDetail.mjs';
+import { enrichHop, validateHop } from './hop-detail/hopDetail.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const CATALOG = JSON.parse(readFileSync(fileURLToPath(new URL('./vendor/hop-catalog.json', import.meta.url)), 'utf8'));
+const CATALOG = JSON.parse(readFileSync(fileURLToPath(new URL('./hop-detail/hop-catalog.json', import.meta.url)), 'utf8'));
 
 // Which hop of a run is which catalog kind, decided from what the run itself shows,
 // plus the demo-hop/1 endpoints (from/to lanes). buildHops emits at most 5 hops in a

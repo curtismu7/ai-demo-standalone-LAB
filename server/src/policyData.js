@@ -216,11 +216,12 @@ export const SCENARIOS = [
 
 export const TALK_TRACK = [
   { id: 'say-first', title: 'Say first', say: 'Everything here is simulated: the PDP, the directory and the tokens are mock, mirroring what the AI-DEMO2 dashboard enforces.' },
+  { id: 'conversation', title: 'One conversation, the lab’s own evidence', say: 'The shared chat on Agent run drives the same scenarios as the existing controls. Mock never calls a model or the network; unknown and redirect text creates no run. Every answer and Sequence view quotes the actual decision and evidence, with Sequence the default and Flow disabled. Optional Real chat is key-optional and owner-run; no live model call is part of this demo setup.' },
   { id: 'one-engine', title: 'One engine, every track', say: 'Foundations, controls, HITL, attacks, learning — the tracks frame the same decision chain: token, gateway, policy.' },
   { id: 'groups', title: 'Groups on every call', say: 'Directory membership is read on EVERY decision. Flip it and the very next call moves — UC9A is the lesson.' },
   { id: 'tiers', title: 'Tiers are bands', say: 'Standard caps at $2000, Premium at $50000, and premium-only tools are listed in policy — never implied by scopes.' },
   { id: 'who-acting', title: 'WHO is acting', say: 'act={agent} names the actor; the allow-list refuses unknown agents at the gateway, before any policy.' },
   { id: 'unverified', title: 'What we do not claim', say: 'The mock decisions follow the enforced contract, but the values (users, groups, ceilings) are demo values. No real tenant.' },
   { id: 'attacks', title: 'The attack gallery', say: 'The attacks track runs in-app too: wrong scope, account takeover, bad client, confused deputy, raw token forwarding, and the fail-closed outage — each refused by the same chain: token, gateway, policy.' },
-  { id: 'close', title: 'Close', say: 'Reset clears your workspace: directory flips and runs. Nothing was sent anywhere.' },
+  { id: 'close', title: 'Close', say: 'Reset clears your workspace: directory flips and runs. Mock sends nothing to an external host; only the explicitly configured owner-run integrations have scoped network permits.' },
 ];

@@ -5,8 +5,9 @@ import SequenceView from "./SequenceView";
 import MovieReel from "./MovieReel";
 import StepDetailPanel from "./StepDetailPanel";
 import ActorCard from "./ActorCard";
-import { actorOf, actorsIn } from "./lanes";
+import { actorOf, actorsIn, verdictWord, verdictState } from "./lanes";
 import { TOKENS, UC1_DENY_RUN, UC1_RUN } from "./fixtures";
+import { setJsonView } from "../components/JsonPane";
 
 // The parent composes the screens (Step 1 does it in App.jsx); this harness does the same so a click can be followed
 // from a box to the detail it opens.
@@ -31,7 +32,7 @@ function shownStrings() {
   return out;
 }
 
-beforeEach(() => { window.localStorage.clear(); });
+beforeEach(() => { window.localStorage.clear(); setJsonView("raw"); }); // the Form | JSON choice is shared module state: the step detail tests read the JSON text unless they say Form
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("sequence view", () => {
@@ -153,8 +154,13 @@ describe("sequence view", () => {
 describe("movie reel", () => {
   test("one frame per hop with number, lane, title, the one fact and a status word; clicking a frame opens its detail", () => {
     render(<Harness hops={UC1_RUN} view="reel" />);
+    const f1 = screen.getByTestId("frame-1");
+    expect(f1).toHaveTextContent(UC1_RUN[0].narrative);
+    expect(f1.textContent).toContain("Sign-in");
+    expect(f1).toHaveAttribute("aria-label", "Step 1, Sign-in, Mock IdP, done");
+    expect(f1).toHaveAttribute("title", UC1_RUN[0].narrative);
     const f4 = screen.getByTestId("frame-4");
-    expect(f4.textContent).toBe("4Mock IdPExchangescope narrowed 4 → 1done");
+    expect(f4.textContent).toBe(`4Mock IdPExchange${UC1_RUN[3].narrative}scope narrowed 4 → 1done`);
     fireEvent.click(f4);
     expect(f4.getAttribute("aria-current")).toBe("step");
     expect(detail().getAttribute("aria-label")).toBe("Step 4 detail");
@@ -205,7 +211,26 @@ describe("step detail", () => {
     const items = [...screen.getByTestId("stages").querySelectorAll("li")].map((li) => li.textContent);
     expect(items[2]).toBe("failScopethe token does not carry accounts:read (stopped here)");
     expect(items.filter((t) => t.includes("stopped here"))).toHaveLength(1);
-    expect(screen.getByLabelText("Step 5 response").textContent).toMatch(/^HTTP 403/);
+    expect(screen.getByLabelText("Step 5 response").textContent).toMatch(/"status": 403/);
+  });
+
+  test("the request and response are JSON panes with the Form | JSON toggle; Form reads the status and marks it important", () => {
+    setJsonView("form");
+    render(<StepDetailPanel hops={UC1_DENY_RUN} selected={5} onSelect={() => {}} />);
+    const res = screen.getByLabelText("Step 5 response");
+    expect(res.tagName).toBe("DIV");
+    expect(res.textContent).toContain("403");
+    expect(res.querySelector('[data-hot="true"]').textContent).toContain("403"); // status is this lab's important key for a hop
+    expect(within(detail()).getAllByRole("button", { name: "JSON" })).toHaveLength(2); // request and response
+  });
+
+  test("an object claim in the diff (act) goes through the JSON pane with no toggle of its own; a plain claim stays text", () => {
+    setJsonView("form");
+    render(<StepDetailPanel hops={UC1_RUN} selected={4} onSelect={() => {}} />);
+    const row = (name) => [...screen.getByTestId("claim-diff").querySelectorAll("tbody tr")].find((tr) => tr.firstChild.textContent.startsWith(name));
+    expect(row("act").querySelector(".jsonbox")).not.toBeNull();
+    expect(row("act").querySelector(".jsonbox__toggle")).toBeNull();
+    expect(row("scope").querySelector(".jsonbox")).toBeNull();
   });
 
   test("a stage note that already says it stopped there (the engine writes that) is not doubled", () => {
@@ -416,5 +441,64 @@ describe("hops not in this run", () => {
     expect(detail().textContent).toContain("No step-up: not in this run.");
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     expect(detail().getAttribute("aria-label")).toBe("Step 9 detail");
+  });
+});
+
+describe("Rule 24b: tokens in a step's request/response are decoded under the panes", () => {
+  const b64 = (o) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const jwtOf = (header, claims, sig = "c2lnbmF0dXJl") => [b64(header), b64(claims), sig].join(".");
+  test("an access_token in a response body gets a decoded-token block with Header, Payload, Signature", () => {
+    const token = jwtOf({ alg: "RS256", kid: "mock-key-1" }, { sub: "travel-assistant", aud: "https://gateway.mock.example", scope: "accounts:read" });
+    const hop = { ...UC1_DENY_RUN.find((h) => h.n === 6), response: { status: 200, headers: {}, body: { access_token: token, token_type: "Bearer", expires_in: 300 } } };
+    render(<StepDetailPanel hops={[hop]} selected={6} onSelect={() => {}} />);
+    const decoded = screen.getByTestId("decoded-token");
+    expect(decoded.textContent).toMatch(/access_token/);
+    for (const h of ["Header", "Payload", "Signature"]) expect(within(decoded).getByText(h)).toBeTruthy();
+    expect(decoded.textContent).toMatch(/RS256/);
+    expect(decoded.textContent).toMatch(/travel-assistant/);
+    expect(decoded.textContent).toMatch(/accounts:read/);
+  });
+});
+
+describe("verdict words: a failure is not a refusal", () => {
+  test("an error hop reads 'failed' (bad), a deny hop still reads 'denied' (bad)", () => {
+    expect(verdictWord("error")).toBe("failed");
+    expect(verdictState("error")).toBe("bad");
+    expect(verdictWord("deny")).toBe("denied");
+    expect(verdictWord("error")).not.toBe(verdictWord("deny"));
+  });
+  test("the other verdicts keep their words and states", () => {
+    expect(verdictWord("ok")).toBe("done");
+    expect(verdictWord(undefined)).toBe("done");
+    expect(verdictWord("held")).toBe("held");
+    expect(verdictWord("obligation")).toBe("needs approval");
+    expect(verdictWord("skip")).toBe("not in this path");
+    expect(verdictState("held")).toBe("warn");
+    expect(verdictState("skip")).toBe("info");
+  });
+});
+
+describe("SequenceView castHops and actorStrip (the agent-run page)", () => {
+  test("castHops draws every lane before the first hop lands, and nothing shifts when hops arrive", () => {
+    const { rerender } = render(<SequenceView hops={[]} castHops={UC1_RUN} selected={null} onSelect={() => {}} />);
+    expect(screen.queryByTestId("sequence-empty")).toBeNull();
+    const lanes = () => [...document.querySelectorAll(".sq-lane")].map((l) => l.dataset.actor);
+    expect(lanes()).toEqual(actorsIn(UC1_RUN));
+    rerender(<SequenceView hops={UC1_RUN.slice(0, 2)} castHops={UC1_RUN} selected={null} onSelect={() => {}} />);
+    expect(lanes()).toEqual(actorsIn(UC1_RUN));
+  });
+  test("without castHops nothing changes: no hops is the empty state, lanes follow the hops shown", () => {
+    const { rerender } = render(<SequenceView hops={[]} selected={null} onSelect={() => {}} />);
+    expect(screen.getByTestId("sequence-empty")).toBeInTheDocument();
+    rerender(<SequenceView hops={UC1_RUN.slice(0, 2)} selected={null} onSelect={() => {}} />);
+    expect([...document.querySelectorAll(".sq-lane")].map((l) => l.dataset.actor)).toEqual(actorsIn(UC1_RUN.slice(0, 2)));
+  });
+  test("actorStrip={false} drops the actor chips; the lane boxes still open the actor card", () => {
+    const { rerender } = render(<SequenceView hops={UC1_RUN} selected={null} onSelect={() => {}} />);
+    expect(document.querySelectorAll(".sq-actor").length).toBe(actorsIn(UC1_RUN).length);
+    rerender(<SequenceView hops={UC1_RUN} selected={null} onSelect={() => {}} actorStrip={false} />);
+    expect(document.querySelectorAll(".sq-actor").length).toBe(0);
+    fireEvent.click(screen.getAllByRole("button", { name: /actor details/ })[0]);
+    expect(document.querySelector(".ev-actorcard-dialog, [data-testid=actor-card]")).not.toBeNull();
   });
 });

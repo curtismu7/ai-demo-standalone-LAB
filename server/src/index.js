@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { installNetguard } from './netguard.js';
+import { installNetguard, withAgentPermit } from './netguard.js';
 import { startHttpServer, createApp } from './app.js';
 import { allPassed, runChecks } from './doctor.js';
 import { assertBindAllowed, bindHost, resolvePort } from './safety.js';
@@ -21,6 +21,6 @@ if (!allPassed(checks)) {
 }
 console.log(`[ai-demo-standalone] starting in ${modeFrom()} mode`);
 const host = assertBindAllowed(bindHost(), process.env);
-const { url } = await startHttpServer({ port: resolvePort(), host, app: createApp() });
+const { url } = await startHttpServer({ port: resolvePort(), host, app: createApp({ modelPermit: withAgentPermit }) });
 console.log(`[ai-demo-standalone] lab at ${url} (loopback${realAvailableFrom() ? ', Real configured' : ', Mock only — no outbound network'})`);
 console.log(`[ai-demo-standalone] health: ${url}api/health`);

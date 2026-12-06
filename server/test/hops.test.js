@@ -7,14 +7,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildDemoHops, buildTokenCards, tokenDiff, CHAIN_STEPS, deriveChainSteps } from '../src/hops.js';
-import { validateHop } from '../src/vendor/hopDetail.mjs';
+import { validateHop } from '../src/hop-detail/hopDetail.mjs';
 import { newTrace } from '../src/explain.js';
 import { SCENARIOS } from '../src/policyData.js';
 import { matchTurn } from '../src/assistant.js';
 import { decideWithObligation } from '../src/pdp.js';
 import { seedFor, tokenFor } from '../src/scenario.js';
 
-const catalog = JSON.parse(fs.readFileSync(new URL('../src/vendor/hop-catalog.json', import.meta.url), 'utf8'));
+const catalog = JSON.parse(fs.readFileSync(new URL('../src/hop-detail/hop-catalog.json', import.meta.url), 'utf8'));
 
 // Run each scenario through the REAL engine (the same seeding /api/assistant/turn applies
 // — the SHARED seeding rule, so the tests cannot drift from the endpoint) and adapt; this

@@ -6,6 +6,10 @@
 
 Everything here is simulated: the PDP, the directory and the tokens are mock, mirroring what the AI-DEMO2 dashboard enforces.
 
+## One conversation, the lab’s own evidence
+
+The shared chat on Agent run drives the same scenarios as the existing controls. Mock never calls a model or the network; unknown and redirect text creates no run. Every answer and Sequence view quotes the actual decision and evidence, with Sequence the default and Flow disabled. Optional Real chat is key-optional and owner-run; no live model call is part of this demo setup.
+
 ## One engine, every track
 
 Foundations, controls, HITL, attacks, learning — the tracks frame the same decision chain: token, gateway, policy.
@@ -32,7 +36,7 @@ The attacks track runs in-app too: wrong scope, account takeover, bad client, co
 
 ## Close
 
-Reset clears your workspace: directory flips and runs. Nothing was sent anywhere.
+Reset clears your workspace: directory flips and runs. Mock sends nothing to an external host; only the explicitly configured owner-run integrations have scoped network permits.
 
 ## The scenarios
 

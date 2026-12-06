@@ -4,8 +4,8 @@
 // section shows. Every emitted hop is enriched from the vendored hop catalog and must
 // pass the vendored validateHop (hopDetail.mjs). Verdicts: ok | deny | held |
 // obligation | skip; a skip hop carries NO traceparent and an empty request/response.
-import catalog from './vendor/hop-catalog.json' with { type: 'json' };
-import { enrichHop } from './vendor/hopDetail.mjs';
+import catalog from './hop-detail/hop-catalog.json' with { type: 'json' };
+import { enrichHop } from './hop-detail/hopDetail.mjs';
 
 const IDP = 'https://idp.airguard.example';
 const BFF = 'https://bff.airguard.example';

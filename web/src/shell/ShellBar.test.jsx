@@ -17,51 +17,53 @@ vi.mock("../components/PolicyGate", () => ({ default: () => <section data-testid
 vi.mock("../components/DiagramTab", () => ({ default: () => <section data-testid="diagram">diagram</section> }));
 vi.mock("../components/TalkTrack", () => ({ default: ({ talk }) => <section data-testid="talk">{talk.map((t) => t.title).join(",")}</section> }));
 vi.mock("../return-link/ReturnLink.jsx", () => ({ default: () => null }));
-vi.mock("../pages/UseCasesPage", () => ({ default: () => <section data-testid="use-cases-page"><h1>Use cases</h1></section> }));
+vi.mock("../pages/UseCasesPage", () => ({ default: ({ onRunHere }) => <section data-testid="use-cases-page"><h1>Use cases</h1><button type="button" onClick={() => onRunHere("UC1")}>Run UC1 here</button></section> }));
 import App from "../App";
 import { getInfo } from "../api";
 
 afterEach(() => { cleanup(); calls.length = 0; window.location.hash = ""; sessionStorage.clear(); });
 
 describe("ShellBar", () => {
-  it("renders the nav pills with hash-route hrefs", () => {
+  it("renders the nav pills with hash-route hrefs", async () => {
     window.location.hash = "";
     render(<App />);
+    await screen.findByTestId("chat-panel");
     for (const [id, href] of [["dashboard", "#/dashboard"], ["use-cases", "#/use-cases"], ["observability", "#/observability"], ["guide", "#/guide"], ["welcome", "#/welcome"]]) {
       const link = screen.getByTestId(`nav-${id}`);
       expect(link.getAttribute("href")).toBe(href);
     }
   });
 
-  it("shows the brand with a MOCK badge", () => {
+  it("shows the brand with a MOCK badge", async () => {
     render(<App />);
     expect(screen.getByTestId("mock-badge").textContent).toBe("MOCK");
     expect(screen.getByText("AI Demo")).toBeTruthy();
+    await screen.findByTestId("chat-panel");
   });
 
-  it("Real is reserved while unconfigured: the option is disabled with an explanatory tooltip", async () => {
+  it("Real is reserved while unconfigured: the shared button is disabled with an explanatory tooltip", async () => {
     render(<App />);
-    await waitFor(() => expect(screen.getByTestId("mode-select")).toBeInTheDocument());
-    const select = screen.getByTestId("mode-select");
-    expect(select).toHaveValue("mock");
-    const real = select.querySelector('option[value="real"]');
-    expect(real.disabled).toBe(true);
-    expect(real.getAttribute("title")).toBe("Real mode is not configured for this lab");
+    await waitFor(() => expect(screen.getByTestId("mode-seg")).toBeInTheDocument());
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("mode-real")).toHaveAttribute("title", "Real mode is not configured for this lab");
   });
 
-  it("Mock is the default selection from the server's answer", () => {
+  it("Mock is the default selection from the server's answer", async () => {
     render(<App />);
     expect(screen.getByTestId("mock-badge").textContent).toBe("MOCK");
     expect(screen.getByText("AI Demo")).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true"));
+    await screen.findByTestId("chat-panel");
   });
 
-  it("the theme picker sets data-theme on the document root", async () => {
+  it("the shared View menu sets the document theme", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await waitFor(() => expect(screen.getByTestId("theme-select")).toBeInTheDocument());
-    await user.selectOptions(screen.getByTestId("theme-select"), "dark");
+    await user.click(await screen.findByTestId("view-menu"));
+    await user.click(screen.getByTestId("view-theme-dark"));
     expect(document.documentElement.dataset.theme).toBe("dark");
-    await user.selectOptions(screen.getByTestId("theme-select"), "light");
+    await user.click(screen.getByTestId("view-theme-light"));
     expect(document.documentElement.dataset.theme).toBe("light");
   });
 });
@@ -101,7 +103,7 @@ describe("Real-or-mock modal in Real", () => {
     let release;
     getInfo.mockImplementationOnce(() => new Promise((r) => { release = () => r({ mode: "real", realAvailable: true }); }));
     render(<App />);
-    await new Promise((r) => setTimeout(r, 50));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(screen.queryByTestId("mode-modal")).toBeNull();
     await act(async () => { release(); });
     await waitFor(() => expect(screen.getByTestId("mode-modal").dataset.mode).toBe("real"));
@@ -118,8 +120,8 @@ describe("Real-or-mock modal in Real", () => {
     modeResponses.push({ ok: true, status: 200, body: { source: "real" } });
     render(<App />);
     fireEvent.click(await screen.findByTestId("mode-modal-ok"));
-    await waitFor(() => expect(screen.getByTestId("mode-select").querySelector('option[value="real"]').disabled).toBe(false));
-    await user.selectOptions(screen.getByTestId("mode-select"), "real");
+    await waitFor(() => expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "false"));
+    await user.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode-modal").dataset.mode).toBe("real"));
   });
 
@@ -128,9 +130,9 @@ describe("Real-or-mock modal in Real", () => {
     getInfo.mockImplementationOnce(async () => ({ mode: "mock", realAvailable: true }));
     render(<App />);
     fireEvent.click(await screen.findByTestId("mode-modal-ok"));
-    await waitFor(() => expect(screen.getByTestId("mode-select").querySelector('option[value="real"]').disabled).toBe(false));
-    await user.selectOptions(screen.getByTestId("mode-select"), "real");
-    await waitFor(() => expect(screen.getByTestId("mode-select")).toHaveValue("mock"));
+    await waitFor(() => expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "false"));
+    await user.click(screen.getByTestId("mode-real"));
+    await waitFor(() => expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true"));
     expect(screen.queryByTestId("mode-modal")).toBeNull();
   });
 });
@@ -147,6 +149,16 @@ describe("hash routing", () => {
     render(<App />);
     await waitFor(() => expect(screen.getByTestId("use-cases-page")).toBeTruthy());
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Use cases");
+  });
+
+  it("Runs here remounts the shared chat and carries the UC1 draft without sending", async () => {
+    window.location.hash = "#/dashboard";
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("chat-input")).toBeInTheDocument());
+    await userEvent.click(screen.getByTestId("nav-use-cases"));
+    await userEvent.click(screen.getByRole("button", { name: "Run UC1 here" }));
+    await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveValue("Check my balance"));
+    expect(screen.getByTestId("product-cards-empty")).toBeInTheDocument();
   });
 
   it("#/guide shows the guide (diagram + talk track) under one h1", async () => {

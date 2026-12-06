@@ -4,6 +4,26 @@ Files copied from other repositories into this one, with their licences and the
 changes made here. THE COPY RULE (this repo's README): reuse means copy into
 this repo, never reference another repo at run time.
 
+## Final UI shared packages — AI-DEMO-Standalone (MIT)
+
+The conversion's authoritative shared-package snapshot is `da1b968c1eb3b4824cc2a685fb261a6a5669a052`. It covers the vendored `agent-run`, `diagram-kit`, `evidence`, `error-boundary`, `floating-dialog`, `json`, `mode-modal`, run-observability core, `hop-detail`, and `standalone-ui.css` files. Their paths follow the respective shared package's vendoring instructions; run-observability's `runObservability.js` is `server/src/runObservability.js`, and hop-detail is `server/src/hop-detail/`. The latter retains a path-adjusted executing test under `server/test/`, whose four-import derivation and canonical hashes are asserted by `server/test/hopDetail.pin.test.js`.
+
+Two later snapshots are explicit exceptions:
+
+- `shared/top-menu` from `73f992b7d971e52b5e147508ea59f8b65bcfceec` supplies only #913's A−/A+ accessible-name change. Its README is unrelated prose and remains at the base snapshot. No shelf-fetching or later menu change is included.
+- `shared/chat-agent` from `fe4b2756a74386d3e316bf89d4aa7b30dc217b96` supplies `ChatPanel.jsx`, its CSS/test/pin, and `server/src/chatAgent.js`. The SDK lockfile basis is `1b5dd6697570d921ff0c8a323f9c365c9e30326b`.
+
+`web/src/components/JsonPane.jsx` is a lab-owned re-export adapter; the canonical implementation is `web/src/json/JsonPane.jsx`. The shared `evidence/lanes.js` and actor labels are unchanged even where PingFederate versus PingOne needs owner confirmation. The canonical run-observability italic declaration also remains unchanged; app-owned presentation applies normal text.
+
+The exact 113-file comparison against those immutable commits is saved outside the repository at `evidence/vendored-comparison-final.json` alongside the conversion evidence. It reports zero failures. `scripts/standalone-ui.css` is the immutable CI comparison snapshot and is byte-identical to `web/src/styles/standalone-ui.css`; both have SHA-256 `726e22dd272f34dfcc47cadbafc5a2a00cc832132d52068baee9fe6f68708797`.
+
+## Dependencies added for those pinned imports
+
+- `motion@14.14.0`, MIT, web workspace: required by the agent-run animation contract.
+- `@anthropic-ai/sdk@1.17.0`, Apache-2.0, server workspace only: required by the shared Real chat loop.
+
+Both are installed, npm-registry packages compatible with the existing Node 26 runtime. The production dependency audit has zero vulnerabilities. Development-only transitive advisories are disclosed in README and the conversion record; no live model or tenant call was used to test them.
+
 ## `brain/` — copied from AI-DEMO2 `langchain_agent/` (MIT)
 
 AI-DEMO2's `langchain_agent/` directory carries the MIT licence notice of its

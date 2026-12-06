@@ -51,7 +51,7 @@ Stage 2 is shipped. **Wired:** the foundations and controls scenarios, HITL (UC7
 | tools | 8 |
 | nhi | 2 |
 
-**Real is reserved.** The Mock / Real toggle follows rule 19 (`POST /api/mode` with exactly `{ "source": "mock" | "real" }`, `409` when Real is not configured), and `GET /api/info` reports `realAvailable` when `AIDEMOLAB_REAL_URL`, `AIDEMOLAB_REAL_CLIENT_ID` and `AIDEMOLAB_REAL_CLIENT_SECRET` are all present. This build has no live data path behind it, so Mock is the only working mode.
+**Real integrations are optional and owner-configured.** The Mock / Real toggle follows rule 19 (`POST /api/mode` with exactly `{ "source": "mock" | "real" }`, `409` when the Real exchange is not configured), and `GET /api/info` reports `realAvailable` when `AIDEMOLAB_REAL_URL`, `AIDEMOLAB_REAL_CLIENT_ID` and `AIDEMOLAB_REAL_CLIENT_SECRET` are all present. The catalog and Mock PDP remain the data path. The separate Real exchange and sign-in panels are opt-in; Real chat has its own key-optional configuration below. Nothing has been verified against a live tenant in this conversion.
 
 ## Direction
 
@@ -76,6 +76,17 @@ One thing is left as it came from the AI-DEMO2 catalog on purpose: the tool and 
 | 11 | UC22 CIBA (`move_money`) | hitl | OBLIGATION `CIBA` | An agent has no browser: approval happens out-of-band on the user's device |
 
 The seeded directory has three users: `demoUser` (`privileged`, Standard), `premiumUser` (`privileged`, `premiumTier`, Premium) and `jane` (no groups, Standard). One airline cast (`airlines`, AirGuard Airlines) fills the brand wording; the vertical selector was removed in P1, so `?vertical=` accepts `airlines` and its alias `airline`, and any other value (a saved `finance` or `retail`) falls back to AirGuard Airlines. `customer.config.json` can still override the brand, agent id, client id and host.
+
+## Final UI and conversational agent
+
+The default route is **Agent run**: the vendored shared `ChatPanel` drives the existing scenario executor on the left, with Sequence evidence on the right. Sequence is the default view; Movie reel, Topology and Tokens are explicit views, and Flow is not enabled. The lab-owned plan, chain map, token cards, product cast, talk track, Real exchange panel and run observability remain available around the shared run view. Use Cases, Observability, Guide, Welcome and Airline retain their routes, and old dashboard section hashes still resolve.
+
+- **Mock chat is deterministic.** Typed prompts and starters use the existing interpreter and executor. Redirect and unknown replies make no run. A successful result appends its actual evidence and observability record. No model or non-loopback network call is made; the optional loopback LangGraph planner remains a separate opt-in and never falls back to Anthropic.
+- **Real chat is key-optional.** `AIDEMOLAB_ANTHROPIC_API_KEY` and `AIDEMOLAB_AGENT_MODEL` belong in this lab's `.env` and are empty in `.env.example` and Compose by default. The key is write-only: it is never returned, logged or traced. Without the key, Real chat answers `503 agent_not_configured`; Mock continues to work. The Anthropic origin is permitted only in the async-local scope of a configured Real turn. The server limits are 2,000 message characters, 40 history messages (12 kB), six tool calls and eight model calls per turn. No live model call was made during this conversion.
+- **Pinned panel behavior.** The shared composer disables its input and Send while one request is pending, preventing duplicate turns. It has no next-turn draft API: draft text typed before Send becomes that sent turn; typing a separate draft during the pending request is not supported without a canonical component change. The lab leaves those vendored bytes unchanged.
+- **IdP naming to confirm.** The shared observability lane names PingFederate, while the generic shared actor mapping suggests PingOne and the optional sign-in supports either provider. The conversion preserves those vendored labels; it does not assert a new provider configuration.
+
+Shared-package provenance and integrity pins are recorded in [`docs/PROVENANCE.md`](docs/PROVENANCE.md). The conversion’s verification limits and residual advisories are in [`docs/FINAL-UI-CONVERSION.md`](docs/FINAL-UI-CONVERSION.md).
 
 ## Run it
 
@@ -117,6 +128,10 @@ All under `/api`. Writes are same-origin only; every request carries a workspace
 | --- | --- |
 | `GET /api/health` | `demo-health/1`, GET only |
 | `GET /api/info` | `mode`, `source`, `simulated`, `realAvailable` |
+| `GET /api/chat/meta` | The active chat mode and Real configuration status, never the key |
+| `POST /api/chat` | `{ message, history? }`; Mock uses the existing executor, Real uses the key-optional shared agent; `400 bad_message`, `503 agent_not_configured` |
+| `POST /api/assistant/turn` | Existing deterministic scenario interpreter used by the shared Mock panel |
+| `POST /api/assistant/brain-turn` | Existing explicitly configured loopback LangGraph route; never an Anthropic fallback |
 | `POST /api/mode` | Rule 19 toggle, body exactly `{ "source": "mock" \| "real" }`; `409` when Real is not configured |
 | `GET /api/scenarios?vertical=` | The story as data: banner, intro, rule, the eleven scenarios, tools, facts, talk track |
 | `GET /api/catalog?track=` | The 87-use-case catalog (`count`, `tracks`, `useCases`), optionally one track |
@@ -147,18 +162,20 @@ The Dashboard shows the shared panel under the transcript: one recorded action a
 | `POST /api/reset` | Clear this workspace's directory flips, runs, challenges and registry |
 | `GET /shelf` | The shelf URL, if one is configured. Mounted at `/shelf`, not under `/api`   |
 
-The web page has hash routes (#/dashboard, #/use-cases, #/guide, #/welcome; the diagram also under #/diagram), a dark shell bar with a Mock / Real toggle, Reset and presenter mode (`P`). Opened from Customer Agent LAB with `?from=customer-agent&uc=<id>`, it preselects the matching scenario and shows a Back link.
+The web page has hash routes (`#/dashboard`, `#/use-cases`, `#/observability`, `#/guide`, `#/welcome`, `#/airline`; the diagram also under `#/diagram`). Agent run is the initial route; the shared header supplies Mock / Real, the vertical selector, Help, View (theme and text size), Present, Reset and Shelf links. Opened from Customer Agent LAB with `?from=customer-agent&uc=<id>`, the shared composer is prefilled with the matching scenario without auto-running it, and the Back link remains.
 
 ## Known gaps
 
 - **Fixed:** receipts and workspaces are signed, durable, AND presenter-bound. The server HMAC-signs receipts (`receipt_forged` on any edit), workspace sessions carry an HMAC token (`401 workspace_token_required` on a forged pair), and every receipt is bound to the session that raised its challenge — a genuine receipt captured by a different session is refused with `receipt_presenter_mismatch`. Workspaces persist to disk (`AIDEMOLAB_STATE_DIR`, a compose volume); set `AIDEMOLAB_SERVER_KEY` so tokens and signatures survive restarts. Note: because binding is per session, a client that re-mints its workspace token invalidates its own outstanding receipts — raise the challenge again (the UI does this automatically on a 401 re-mint).
 - **Fixed in P1 and in the server cleanup:** the intro, the "stages" fact, the catalog hint and the use-case detail no longer say HITL and the other tracks "land in the next stages" — HITL and A2A are wired now, and the text says so. The header's Shelf link works (`GET /api/shelf` answers the vendored ShelfLink's path; `/shelf` still serves the same payload). The `k8s/` manifests and the `AIDEMOLAB_HOSTED` / hosted-banner wording are gone (no hosted mode; local Docker only), and compose carries `restart: unless-stopped`.
-- **Fixed:** the UI now follows the family standard (dark shell bar with the simulation banner first, card grid, Montserrat, Ping Red accents); the one-page dashboard and the use-cases launcher shipped in P1-P6.
+- **Converted to the final UI standard:** the shared header, mode modal, agent-run/evidence composition, JsonPane, TopMenu and single palette replace the former simulation-banner layout. Run-observability's pinned italic declaration is preserved, with a lab-owned normal-text override and disclosed source-level advisory.
 - **Fixed:** `server/src/shelfLink.js` no longer reads `~/Development/.env`; it reads `SHELF_URL` from the environment or the file `STANDALONE_ENV` points at (the compose file sets `SHELF_URL`, so the Docker form never needed the fallback).
 
 ## Safety
 
-Loopback Host check (plus `LAB_ALLOWED_HOSTS` behind the lab-proxy), same-origin writes, zero outbound network (netguard, with a self-test and a test that asserts zero attempts), 8 KB bodies, `nosniff`, read-only container filesystem, non-root, `127.0.0.1`-only publish pinned by a test. Every decision value, token, challenge, receipt and the demo OTP (`123123`) is a labelled mock value. See `docs/safety.md` and `docs/talk-track.md` (generated from the same data the UI reads).
+Loopback Host check (plus `LAB_ALLOWED_HOSTS` behind the lab-proxy), same-origin writes, netguard with a self-test, 8 KB bodies, `nosniff`, read-only container filesystem, non-root, `127.0.0.1`-only publish pinned by a test. Mock has zero outbound attempts. Scoped permits retain only explicitly configured PingOne, loopback sidecar and per-turn Real-model calls. Every decision value, token, challenge, receipt and the demo OTP (`123123`) is a labelled mock value. See `docs/safety.md` and `docs/talk-track.md` (generated from the same data the UI reads).
+
+The conversion adds only `motion@14.14.0` (MIT) for the pinned agent-run animation contract and `@anthropic-ai/sdk@1.17.0` (Apache-2.0) to the server workspace for Real chat; both support the existing Node 26 runtime. `npm audit --omit=dev` reports **0 production vulnerabilities**. The full development audit retains **1 moderate, 1 high and 2 critical** tooling transitive advisories from the existing dependency graph; no additional runtime packages were added to hide or replace them.
 
 ## Attribution
 

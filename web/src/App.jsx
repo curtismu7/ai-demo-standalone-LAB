@@ -114,7 +114,7 @@ export default function App() {
                 {story.talkTrack.filter((t) => (route === "dashboard" || route === "use-cases" ? ["say-first", "one-engine", "groups", "tiers", "who-acting", "unverified"] : ["say-first"]).includes(t.id)).map((t) => <p key={t.id}><strong>{t.title}.</strong> {t.say}</p>)}
               </aside>
             )}
-            {route === "dashboard" && <DashboardPage story={story} requestedUc={route === "dashboard" && requested && /^UC/.test(requested) ? requested : null} />}
+            {route === "dashboard" && <DashboardOnePage story={story} requestedUc={route === "dashboard" && requested && /^UC/.test(requested) ? requested : null} />}
             {route === "use-cases" && <UseCasesPage story={story} resetSignal={resetSignal} requestedId={requested} onSelect={pickScenario} onRunHere={runHere} onRun={setLastRun} />}{route === "guide" && <GuidePage story={story} resetSignal={resetSignal} lastRun={lastRun} />}
             {route === "observability" && <ObservabilityPage />}
             {route === "welcome" && <WelcomePage />}

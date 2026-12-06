@@ -12,6 +12,7 @@ import { loadCast, verticalFrom, VERTICALS } from './cast.js';
 import { modeFrom, realAvailableFrom } from './config.js';
 import { realExchange, realExchangeConfigured, NO_REAL_EXCHANGE } from './realExchange.js';
 import { buildStory, CATALOG } from './story.js';
+import { agentConfig, AgentError, turn as realAgentTurn } from './chatAgent.js';
 import { DIAGRAM_NAMES, buildDiagram } from './diagramData.js';
 import { decide, decideWithObligation, actChainDepth, DEFAULT_ACTORS, AUDIENCE, exchange, TOOL_REQUIRED_SCOPE } from './pdp.js';
 import { DEFAULT_DIRECTORY, LIMITS } from './pdpData.js';
@@ -21,14 +22,14 @@ import { runAttack, createRateLimiter, ATTACK_CATALOG, AttackInputError } from '
 import { createRoster, keyAllows, KNOWN_SCOPES, NhiInputError } from './nhi.js';
 import { mountShelfRoute, shelfInfo } from './shelfLink.js';
 import { explain, lessonFor, buildHops, newTrace, productCast } from './explain.js';
-import { matchTurn } from './assistant.js';
+import { createAssistantEngine } from './assistantEngine.js';
 import { brainSecret, brainConfigured, toolSchemas, createBrainTurn } from './brain.js';
 import { createWorkspaces, workspaceFrom, serverKey, mintWorkspaceToken, verifyWorkspaceToken, workspaceTokenFingerprint } from './workspaces.js';
 import { createBookings } from './bookings.js';
 import { createRealSignin, RealRefused } from './realSignin.js';
 import { signinConfig } from './realSignin.js';
-import { SCENARIOS, TOOLS } from './policyData.js';
-import { seedFor, tokenFor, callArgsFor } from './scenario.js';
+import { TOOLS } from './policyData.js';
+import { tokenFor } from './scenario.js';
 import { toDemoHops, tokenCardsFrom } from './evidenceAdapter.js';
 import { buildDemoHops, buildTokenCards } from './hops.js';
 import { usecaseRows, usecaseEntries, handoffHref } from './usecases.js';
@@ -56,6 +57,7 @@ export function createApp({
   env = process.env,
   signin,
   runLog = createRunLog(),
+  modelPermit = () => { throw new Error('server startup must provide withAgentPermit'); },
 } = {}) {
   // Rule 27: record the action in the workspace's run log AND as an observability run; the answer carries the run head
   // ({ run: { id } } or NO_RUN when the recorder was down). `extra` is what the route knows beyond the entry (user, agent, amount).
@@ -515,6 +517,44 @@ export function createApp({
     api.get('/assistant/brain', (_req, res) => res.json({ schema: 'brain-info/1', available: false, reason: 'AIDEMO_BRAIN_URL or the shared secret is unset: the Scripted brain stays' }));
   }
 
+  const executeAssistant = createAssistantEngine({ workspaces, receiptsOf, brainTurn, recorded, env });
+
+  // The optional Real conversational agent. Its one tool is the same deterministic executor;
+  // only its model turn receives the narrowly scoped outbound permit in index.js.
+  api.get('/chat/meta', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { reason, ...safe } = agentConfig(env, { envPrefix: 'AIDEMOLAB' });
+    res.json({ mode: modeFrom(env), agent: { ...safe, ...(safe.configured ? {} : { reason }) } });
+  });
+  api.post('/chat', withWorkspace(async (ws, req, res) => {
+    const body = req.body;
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'bad_request', message: 'Send { message, history }.' });
+    if (typeof body.message !== 'string' || !body.message.trim()) return res.status(400).json({ error: 'bad_message', message: 'The message is empty.' });
+    if (body.message.length > 2000) return res.status(400).json({ error: 'bad_message', message: 'A message longer than 2000 characters is refused.' });
+    if (modeFrom(env) !== 'real') {
+      const result = await executeAssistant({ message: body.message, ws, traceparent: req.headers.traceparent });
+      return res.json({ mode: 'mock', reply: result.reply.text, run: result.run ?? null, turn: result, obs: result.obs ?? null, obsNote: result.obsNote });
+    }
+    try {
+      const result = await modelPermit(() => realAgentTurn({ message: body.message, history: body.history }, {
+        env, envPrefix: 'AIDEMOLAB',
+        system: 'You are the airline authorization assistant. Run the lab_scenario tool for the visitor request. Report only what its actual run returned. Never invent a verdict, token or product log.',
+        runTool: {
+          name: 'lab_scenario', description: 'Interpret one airline authorization request and run this lab\'s existing scenario, redirect or honest unknown path.',
+          input_schema: { type: 'object', properties: { message: { type: 'string', maxLength: 2000 } }, required: ['message'], additionalProperties: false },
+          run: async ({ message }) => {
+            if (typeof message !== 'string' || !message.trim()) throw new AgentError(400, 'bad_tool_args', 'The scenario message must be non-empty text.');
+            return executeAssistant({ message: message.slice(0, 2000), ws, traceparent: req.headers.traceparent });
+          },
+        },
+      }));
+      return res.json({ mode: 'real', ...result });
+    } catch (e) {
+      if (e instanceof AgentError) return res.status(e.status).json({ error: e.code, message: e.message });
+      throw e;
+    }
+  }));
+
   // ── P2: the one-page dashboard's assistant turn. The Scripted brain matches ONE prompt to
   // ONE handling: an in-app scenario (run through the SAME engine as /api/authorize, seeded
   // exactly the way the scenario states, recorded in the workspace), a redirect to a
@@ -523,67 +563,9 @@ export function createApp({
   api.post('/assistant/turn', withWorkspace(async (ws, req, res) => {
     const body = req.body;
     if (body === null || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'bad_request' });
-    if (typeof body.message !== 'string' || !body.message.trim()) return res.status(400).json({ error: 'message_required', detail: 'body.message must be non-empty text (<= 500 chars)' });
-    // P2b: brain=langgraph asks the sidecar to plan the turn. Only when the brain is
-    // actually configured AND the turn is an in-app story (the matcher still decides the
-    // routing: a redirect or unknown needs no model) does the model run; every model
-    // failure falls back to the Scripted path below — the page never breaks on the brain.
-    if (body.brain === 'langgraph' && brainConfigured(env)) {
-      const routed = matchTurn(body.message.slice(0, 500));
-      if (routed.handling === 'in-app') {
-        try {
-          const folded = await brainTurn({ message: body.message.slice(0, 500), ws, workspaces, receiptsOf });
-          if (folded) return res.json(folded);
-        } catch { /* fall through to Scripted */ }
-      }
-    }
-    const turn = matchTurn(body.message.slice(0, 500));
-    if (turn.handling === 'unknown') {
-      return res.json({ handling: 'unknown', reply: { text: 'I could not match that to a scripted demo. Try one of the suggestion chips, or open Use Cases.', by: 'agent', outcome: 'UNKNOWN' } });
-    }
-    if (turn.handling === 'redirect') {
-      return res.json({
-        handling: 'redirect', ucId: turn.ucId, lab: turn.lab,
-        reply: { text: `That story lives in its own lab: ${turn.lab}. Open it from the shelf.`, by: 'agent', outcome: 'HANDOFF', ucId: turn.ucId, tool: null },
-      });
-    }
-    // in-app: the SCENARIOS re-check (a drifted or invented id can never reach the engine)
-    const sc = SCENARIOS.find((s) => s.id === turn.scenarioId);
-    if (!sc) return res.json({ handling: 'unknown', reply: { text: 'I could not match that to a scripted demo. Try one of the suggestion chips, or open Use Cases.', by: 'agent', outcome: 'UNKNOWN' } });
-    const amount = turn.amount ?? sc.amount;
-    const v = workspaces.state(ws);
-    const dir = v.directory || structuredClone(DEFAULT_DIRECTORY);
-    // seed the directory the way the scenario states — the SHARED seeding rule (scenario.js),
-    // the same one the doctor and the tests apply, so a scenario cannot be seeded differently
-    // by the endpoint and by a test.
-    const entry = seedFor(sc);
-    dir[sc.user] = entry;
-    v.directory = dir;
-    const token = tokenFor(sc);
-    const callArgs = callArgsFor(sc);
-    const { verdict, obligation } = decideWithObligation({
-      token, groups: entry.groups, tier: entry.tier, tool: sc.tool, amount,
-      resourceOwner: sc.resourceOwner ?? null,
-      query: callArgs.query, consentGiven: callArgs.consentGiven,
-      receipts: receiptsOf(v), authorizedActors: DEFAULT_ACTORS, audience: AUDIENCE, now: () => Date.now(),
-    });
-    const ctx = { user: sc.user, actor: sc.actor, tool: sc.tool, amount, groups: entry.groups, tier: entry.tier, aud: sc.aud };
-    const trace = newTrace(req.headers.traceparent);
-    // P3 evidence views: the run also carries the 10-step demo-hop/1 hops (for the reel,
-    // the sequence view and the chain map) and the raw MOCK token cards, adapter output.
-    const demoHops = buildDemoHops({ verdict, user: sc.user, actor: sc.actor, tool: sc.tool, amount, token, trace, aud: sc.aud, consent: true });
-    const run = {
-      ...verdict, tool: sc.tool, user: sc.user, act: token.act ?? null,
-      chainDepth: actChainDepth(token.act), groups: entry.groups, tier: entry.tier,
-      ucId: sc.ucId, scenarioId: sc.id, workspace: ws, obligation, amount: amount ?? null,
-      narrative: explain(verdict, ctx), lesson: lessonFor(verdict, ctx),
-      products: productCast(verdict), hops: toDemoHops(buildHops({ verdict, ...ctx, token, trace, consent: true }), { decision: verdict.decision }), tokens: tokenCardsFrom({ exchangeToken: token }),
-      demoHops, tokens10: buildTokenCards({ user: sc.user, actor: sc.actor, tool: sc.tool, token, aud: sc.aud }),
-      traceId: trace.traceId,
-    };
-    const head = recorded(ws, { tool: sc.tool, decision: verdict.decision, reason: verdict.reason, token, blocked: verdict.code, ucId: sc.ucId }, { user: sc.user, agent: sc.actor ?? null, amount });
-    const by = verdict.decision === 'OBLIGATION' ? 'gateway' : 'authorize';
-    return res.json({ handling: 'in-app', ucId: sc.ucId, scenarioId: sc.id, decision: verdict.decision, say: verdict.reason, obligation: obligation ?? undefined, run, hops: run.hops, demoHops: run.demoHops, tokens10: run.tokens10, reply: { text: verdict.reason, by, outcome: verdict.decision, ucId: sc.ucId, tool: sc.tool }, ...head });
+    if (typeof body.message !== 'string' || !body.message.trim()) return res.status(400).json({ error: 'message_required', detail: 'body.message must be non-empty text (<= 2000 chars)' });
+    if (body.message.length > 2000) return res.status(400).json({ error: 'bad_message', detail: 'A message longer than 2000 characters is refused.' });
+    return res.json(await executeAssistant({ message: body.message, brain: body.brain, ws, traceparent: req.headers.traceparent }));
   }));
 
   api.get('/runs', withWorkspace((ws, _req, res) => res.json(workspaces.runs(ws))));
