@@ -122,7 +122,8 @@ test('brain=langgraph with the sidecar DOWN: the turn falls back to Scripted —
       const r = await fetch(`${url}/api/assistant/turn`, { method: 'POST', headers: { origin: url, 'content-type': 'application/json' }, body: JSON.stringify({ message: 'check my balance', brain: 'langgraph' }) });
       const j = await r.json();
       assert.equal(j.handling, 'in-app');
-      assert.notEqual(j.reply.brain, 'langgraph'); // the Scripted reply carries no brain label
+      assert.equal(j.brain, 'scripted', 'the executor that answered is explicit');
+      assert.equal(j.reply.brain, 'scripted', 'fallback is labelled from actual execution, not configuration');
     }, { env: BRAIN_ENV() });
   } finally { globalThis.fetch = realFetch; }
 });

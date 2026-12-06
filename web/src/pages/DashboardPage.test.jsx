@@ -1,6 +1,6 @@
 // The one-page dashboard: five sections, jump tiles, the assistant turn filling everything.
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import DashboardPage, { StepTiles, PlanSection, EvidenceSection, ProductsSection, TalkTrackSection } from "./DashboardPage";
 import ChatPanel from "../chat-agent/ChatPanel.jsx";
@@ -62,7 +62,7 @@ const DEMO_HOPS = [
 ];
 
 beforeEach(() => {
-  vi.clearAllMocks(); infoReal = false; window.localStorage.clear();
+  vi.resetAllMocks(); infoReal = false; window.localStorage.clear();
   globalThis.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ record: null, message: "No record in this UI-only fixture." }) }));
 });
 afterEach(() => { cleanup(); });
@@ -117,7 +117,7 @@ describe("shared ChatPanel", () => {
 
 describe("PlanSection", () => {
   it("pretty-prints the tool call, the brain label and the token-exchange line", () => {
-    render(<PlanSection run={RUN} />);
+    render(<PlanSection run={RUN} brainUsed="scripted" />);
     expect(screen.getByTestId("plan-line").textContent).toContain("get_transactions");
     expect(screen.getByTestId("brain-label").textContent).toBe("Scripted");
     expect(screen.getByTestId("token-exchange-line").textContent).toContain("RFC 8693");
@@ -264,6 +264,21 @@ describe("DashboardPage shared chat migration", () => {
     await user.click(screen.getByTestId("chat-input"));
     await user.keyboard("{Enter}");
     await waitFor(() => expect(assistantTurn).toHaveBeenCalledWith("Check my balance"));
+  });
+
+  it("a mode transition invalidates the in-flight old response even before its replacement session mounts", async () => {
+    let answer;
+    assistantTurn.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const { rerender } = render(<DashboardPage story={STORY} modeInfo={{ mode: "mock", realAvailable: true }} resetSignal={0} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByTestId("chat-input"), "old mode turn");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-busy");
+    rerender(<DashboardPage story={STORY} modeInfo={{ mode: "real", realAvailable: true }} resetSignal={0} />);
+    await act(async () => answer({ ok: true, body: { run: { decision: "PERMIT", reason: "old run" }, reply: { text: "old-mode answer" } } }));
+    expect(screen.queryByText("old-mode answer")).toBeNull();
+    expect(screen.queryByTestId("evidence-decision")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("chat-mode-chip")).toHaveTextContent("REAL AGENT"));
   });
 
   it("ordinary Mock chat drives the shared result and observability path", async () => {
@@ -426,10 +441,37 @@ describe("DashboardPage > brain toggle", () => {
     expect(screen.getByTestId("brain-label").textContent).toMatch(/LangGraph/);
   });
 
+  it("with a configured sidecar that fails, the actual Scripted fallback is not labelled LangGraph", async () => {
+    const api = await import("../api");
+    api.assistantBrainInfo.mockResolvedValue({ ok: true, body: { available: true } });
+    api.assistantBrainTurn.mockResolvedValueOnce({ ok: true, status: 200, body: { brain: "scripted", handling: "in-app", run: { ...RUN, decision: "PERMIT", tool: "get_balance" }, reply: { text: "Sidecar failed; Scripted answered.", by: "agent", outcome: "PERMIT", brain: "scripted" } } });
+    localStorage.setItem("cal.dash.cfg.brain", "langgraph");
+    const { rerender } = render(<DashboardPage story={STORY} modeInfo={{ mode: "mock", realAvailable: false }} resetSignal={0} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByTestId("chat-input"), "check my balance");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByText("Sidecar failed; Scripted answered.");
+    expect(api.assistantBrainTurn).toHaveBeenCalledWith("check my balance");
+    expect(screen.getByTestId("brain-label")).toHaveTextContent("Scripted");
+    expect(screen.getByTestId("brain-label")).not.toHaveTextContent(/LangGraph|gpt/);
+  });
+
+  it("a successful run with missing or malformed brain metadata reports unknown, never LangGraph", async () => {
+    const api = await import("../api");
+    api.assistantTurn.mockResolvedValueOnce({ ok: true, body: { brain: "configured-langgraph", run: RUN, reply: { text: "Legacy answer without execution metadata." } } });
+    render(<DashboardPage story={STORY} modeInfo={{ mode: "mock", realAvailable: false }} resetSignal={0} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByTestId("chat-input"), "legacy result");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByText("Legacy answer without execution metadata.");
+    expect(screen.getByTestId("brain-label")).toHaveTextContent("Unknown (execution not reported)");
+    expect(screen.queryByText(/LangGraph \(gpt/)).toBeNull();
+  });
+
   it("with the sidecar unconfigured, a LangGraph pick still uses the Scripted turn and the label says Scripted", async () => {
     const api = await import("../api");
     api.assistantBrainInfo.mockResolvedValue({ ok: true, body: { available: false } });
-    api.assistantTurn.mockResolvedValue({ ok: true, status: 200, body: { handling: "in-app", ucId: "UC1", decision: "PERMIT", say: "ok", run: { ...RUN, tool: "get_balance" }, hops: RUN.hops, reply: { text: "Permitted.", by: "agent", outcome: "PERMIT", ucId: "UC1", tool: "get_balance" } } });
+    api.assistantTurn.mockResolvedValue({ ok: true, status: 200, body: { handling: "in-app", ucId: "UC1", decision: "PERMIT", say: "ok", run: { ...RUN, tool: "get_balance" }, hops: RUN.hops, reply: { text: "Permitted.", by: "agent", outcome: "PERMIT", ucId: "UC1", tool: "get_balance", brain: "scripted" }, brain: "scripted" } });
     localStorage.setItem("cal.dash.cfg.brain", "langgraph");
     render(<DashboardPage story={STORY} />);
     const user = userEvent.setup();

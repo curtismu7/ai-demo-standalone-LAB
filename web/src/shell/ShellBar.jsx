@@ -31,7 +31,8 @@ export default function ShellBar({ route, onReset, presenter = false, onTogglePr
   const [modeKnown, setModeKnown] = useState(false); // false until /api/info has answered, and for good if it fails
 
   // The app renders the Real-or-mock modal from this: null = not known yet, so the modal shows nothing rather than a wrong MOCK.
-  useEffect(() => { if (onModeChange) onModeChange(modeKnown ? mode : null); }, [mode, modeKnown]);
+  // Share the current info snapshot, not just a badge string: the dashboard's API owner follows it.
+  useEffect(() => { if (onModeChange) onModeChange(modeKnown ? { mode, realAvailable } : null); }, [mode, realAvailable, modeKnown]);
   useEffect(() => { getInfo().then((i) => { setRealAvailable(Boolean(i?.realAvailable)); setModeState(i?.mode || "mock"); setModeKnown(true); }).catch(() => {}); }, []);
 
   // "auto" removes data-theme so the OS preference (tokens.css / main.jsx mirror) shows through.

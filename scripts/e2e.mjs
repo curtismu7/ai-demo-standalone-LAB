@@ -245,6 +245,141 @@ try {
     check(turns === 1 && await page.getByTestId('chat-input').isEnabled(), '[chat] completion releases the original busy guard and typing');
     await page.close();
   }
+  // Header selections and dashboard sends share one live mode owner. Every server
+  // response here is same-origin stub data; no Real model, tenant or sidecar is contacted.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+    await page.addInitScript(() => { sessionStorage.setItem('aidemo-mode-seen-mock', '1'); sessionStorage.setItem('aidemo-mode-seen-real', '1'); });
+    let currentMode = 'mock';
+    const selections = []; const mocks = []; const reals = [];
+    let releaseReal;
+    const pendingReal = new Promise((resolve) => { releaseReal = resolve; });
+    await page.route(/\/api\/mode$/, async (route) => {
+      currentMode = route.request().postDataJSON().source;
+      selections.push(currentMode);
+      await route.fulfill({ json: { source: currentMode, realAvailable: true } });
+    });
+    await page.route(/\/api\/info$/, (route) => route.fulfill({ json: { mode: currentMode, source: currentMode, realAvailable: true } }));
+    await page.route(/\/api\/chat\/meta$/, (route) => route.fulfill({ json: { agent: { configured: true, model: 'stubbed-no-model' } } }));
+    await page.route(/\/api\/assistant\/turn$/, async (route) => {
+      const body = route.request().postDataJSON(); mocks.push(body.message);
+      if (mocks.length === 1) return route.continue();
+      const response = await route.fetch();
+      const json = await response.json();
+      await route.fulfill({ response, json: { ...json, reply: { ...json.reply, text: 'Fresh Mock answer after switching back' } } });
+    });
+    await page.route(/\/api\/chat$/, async (route) => {
+      reals.push(route.request().postDataJSON());
+      await pendingReal;
+      await route.fulfill({ json: { reply: 'STALE Real response must not appear', steps: [] } });
+    });
+    await page.goto(base + '/#/dashboard');
+    await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.getAttribute('aria-disabled') === 'false');
+    await page.getByTestId('chat-input').fill('Check my balance');
+    await page.getByTestId('chat-send').click();
+    await page.getByTestId('evidence-decision').waitFor();
+    check(mocks.join('|') === 'Check my balance', '[mode integration] the initial Mock turn used /api/assistant/turn');
+
+    await page.getByTestId('mode-real').click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="chat-mode-chip"]')?.textContent === 'REAL AGENT');
+    await page.getByTestId('chat-note').filter({ hasText: 'REAL chat is optional' }).waitFor();
+    check(await page.getByTestId('evidence-decision').count() === 0, '[mode integration] Mock results clear immediately on Real selection');
+    await page.getByTestId('chat-input').fill('stubbed Real turn');
+    await page.getByTestId('chat-send').click();
+    await page.getByTestId('chat-busy').waitFor();
+    await page.getByTestId('mode-mock').click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="chat-mode-chip"]')?.textContent === 'SIMULATED');
+    await page.getByTestId('chat-input').waitFor({ state: 'visible' });
+    check(await page.getByTestId('chat-input').isEnabled(), '[mode integration] the new Mock session is ready while the old Real request is pending');
+    await page.getByTestId('chat-input').fill('Check my balance');
+    await page.getByTestId('chat-send').click();
+    await page.getByTestId('evidence-decision').waitFor();
+    await page.getByText('Fresh Mock answer after switching back', { exact: true }).waitFor();
+    releaseReal();
+    await page.waitForTimeout(250);
+    check(selections.join('>') === 'real>mock' && reals.length === 1 && mocks.join('|') === 'Check my balance|Check my balance', '[mode integration] both header selections and both send directions used their new routes');
+    check(!(await page.getByTestId('chat-log').innerText()).includes('STALE Real response') && (await page.getByTestId('chat-log').innerText()).includes('Fresh Mock answer after switching back') && await page.getByTestId('evidence-decision').count() === 1, '[mode integration] delayed Real completion cannot append into the new Mock session');
+    check(await page.evaluate(() => location.hash) === '#/dashboard', '[mode integration] neither header selection remounts or navigates the route');
+    await page.screenshot({ path: path.join(shots, 'mode-switch-stale-response.png'), fullPage: true });
+    await page.close();
+  }
+  // Reset blocks duplicate turns, invalidates the pending request, retries honestly after failure,
+  // and only then clears the dashboard and observability after server success.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+    await page.addInitScript(() => sessionStorage.setItem('aidemo-mode-seen-mock', '1'));
+    let releaseTurn; let releaseReset;
+    const pendingTurn = new Promise((resolve) => { releaseTurn = resolve; });
+    const pendingReset = new Promise((resolve) => { releaseReset = resolve; });
+    let turns = 0; let resets = 0;
+    await page.route(/\/api\/assistant\/turn$/, async (route) => {
+      turns += 1;
+      await pendingTurn;
+      await route.fulfill({ json: { handling: 'in-app', brain: 'scripted', reply: { text: 'STALE Reset response must not appear', by: 'agent', outcome: 'UNKNOWN' } } });
+    });
+    await page.route(/\/api\/reset$/, async (route) => {
+      resets += 1;
+      if (resets === 1) { await pendingReset; await route.fulfill({ status: 500, json: { error: 'stubbed reset failure' } }); }
+      else await route.continue();
+    });
+    await page.goto(base + '/#/dashboard');
+    await page.getByTestId('chat-input').waitFor();
+    await page.getByTestId('chat-input').fill('delayed before Reset');
+    await page.getByTestId('chat-send').click();
+    await page.getByTestId('chat-busy').waitFor();
+    await page.evaluate(() => {
+      const reset = document.querySelector('[data-testid="reset"]');
+      reset.click(); reset.click(); reset.click();
+      const input = document.querySelector('[data-testid="chat-input"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, 'synthetic send during Reset');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('[data-testid="chat-send"]').click();
+    });
+    await page.getByTestId('reset-pending').waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-testid="dashboard-session"]')?.hasAttribute('inert'));
+    releaseTurn();
+    await page.waitForTimeout(250);
+    check(turns === 1 && !(await page.getByTestId('chat-log').innerText()).includes('STALE Reset response'), '[Reset integration] delayed completion and synthetic input cannot append or send while Reset is pending');
+    releaseReset();
+    await page.getByTestId('reset-pending').waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.querySelector('[data-testid="reset-message"]')?.textContent.includes('dashboard was not cleared'));
+    check(resets === 1 && await page.getByTestId('chat-input').isEnabled(), '[Reset integration] repeated clicks share one failed request and release the dashboard honestly');
+    await page.getByTestId('reset').click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="reset-message"]')?.textContent.includes('back to defaults'));
+    check(resets === 2 && !(await page.getByTestId('chat-log').innerText()).includes('delayed before Reset') && await page.getByTestId('evidence-decision').count() === 0 && await page.getByTestId('ro-empty').count() === 1, '[Reset integration] successful retry clears transcript, evidence and observability');
+    await page.goto(base + '/#/observability');
+    await page.getByTestId('runs-empty').waitFor();
+    check((await page.getByTestId('runs-empty').innerText()).includes('No runs'), '[Reset integration] the observability route has no retained run after Reset');
+    await page.close();
+  }
+  // A configured but failed LangGraph sidecar falls back on the SERVER. The label
+  // reads the explicit Scripted executor in that actual response, not the selection.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+    await page.addInitScript(() => { sessionStorage.setItem('aidemo-mode-seen-mock', '1'); localStorage.setItem('cal.dash.cfg.brain', 'langgraph'); });
+    const requests = [];
+    await page.route(/\/api\/assistant\/brain$/, (route) => route.fulfill({ json: { available: true, tools: ['get_balance'] } }));
+    await page.route(/\/api\/assistant\/turn$/, async (route) => {
+      const body = route.request().postDataJSON(); requests.push(body);
+      if (body.brain !== 'langgraph') return route.fulfill({ status: 500, json: { error: 'missing LangGraph selection' } });
+      const response = await route.fetch();
+      const json = await response.json();
+      check(json.brain === 'scripted' && json.reply?.brain === 'scripted', '[brain integration] the real server fallback explicitly identifies Scripted execution');
+      await route.fulfill({ response, json });
+    });
+    await page.goto(base + '/#/dashboard');
+    await page.getByTestId('qc-open').click();
+    await page.getByTestId('qc-brain').getByRole('button', { name: 'LangGraph', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByTestId('chat-input').fill('Check my balance');
+    await page.getByTestId('chat-send').click();
+    await page.getByTestId('evidence-decision').waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-testid="brain-label"]')?.textContent === 'Scripted');
+    check(requests.length === 1 && requests[0].brain === 'langgraph' && (await page.getByTestId('brain-label').innerText()) === 'Scripted', '[brain integration] configured-failed fallback displays Scripted, never LangGraph');
+    await page.screenshot({ path: path.join(shots, 'configured-sidecar-scripted-fallback.png'), fullPage: true });
+    await page.close();
+  }
   // The visible starter list is the shared panel's empty state. Start a fresh view to exercise it too.
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });

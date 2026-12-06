@@ -7,6 +7,10 @@ const calls = [];
 const modeResponses = [];
 vi.mock("../api", () => ({
   assistantBrainInfo: vi.fn(async () => ({ ok: true, body: { available: false } })),
+  assistantTurn: vi.fn(),
+  assistantBrainTurn: vi.fn(),
+  chatMeta: vi.fn(async () => ({ agent: { configured: true, model: "stubbed-no-model" } })),
+  chatTurn: vi.fn(),
   getJson: vi.fn(async (url) => { calls.push(url); return { banner: "SIMULATED", intro: "i", scenarios: [{ id: "uc1", title: "UC1", user: "demoUser", actor: "demo-agent", tool: "get_balance", expected: "PERMIT", lesson: "l" }], talkTrack: [{ id: "say-first", title: "Say first", say: "s" }] }; }),
   getRuns: vi.fn(async () => { calls.push("/api/runs"); return { workspace: "w-test", runs: [] }; }),
   resetWorkspace: vi.fn(async () => true),
@@ -19,9 +23,9 @@ vi.mock("../components/TalkTrack", () => ({ default: ({ talk }) => <section data
 vi.mock("../return-link/ReturnLink.jsx", () => ({ default: () => null }));
 vi.mock("../pages/UseCasesPage", () => ({ default: ({ onRunHere }) => <section data-testid="use-cases-page"><h1>Use cases</h1><button type="button" onClick={() => onRunHere("UC1")}>Run UC1 here</button></section> }));
 import App from "../App";
-import { getInfo } from "../api";
+import { getInfo, assistantTurn, chatTurn, resetWorkspace, setMode } from "../api";
 
-afterEach(() => { cleanup(); calls.length = 0; window.location.hash = ""; sessionStorage.clear(); });
+afterEach(() => { cleanup(); calls.length = 0; modeResponses.length = 0; vi.clearAllMocks(); window.location.hash = ""; sessionStorage.clear(); });
 
 describe("ShellBar", () => {
   it("renders the nav pills with hash-route hrefs", async () => {
@@ -134,6 +138,83 @@ describe("Real-or-mock modal in Real", () => {
     await user.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true"));
     expect(screen.queryByTestId("mode-modal")).toBeNull();
+  });
+});
+
+describe("review integration: mode and Reset own the dashboard session", () => {
+  it("switches both directions without a route/remount, uses the exact new send API, and ignores the old-mode answer", async () => {
+    const user = userEvent.setup();
+    let answerReal;
+    const realPending = new Promise((resolve) => { answerReal = resolve; });
+    assistantTurn.mockResolvedValue({ ok: true, body: { run: null, reply: { text: "Mock replied" } } });
+    chatTurn.mockReturnValue(realPending);
+    getInfo.mockImplementationOnce(async () => ({ mode: "mock", source: "mock", realAvailable: true }));
+    modeResponses.push({ ok: true, status: 200, body: { source: "real", realAvailable: true } }, { ok: true, status: 200, body: { source: "mock", realAvailable: true } });
+    render(<App />);
+    await user.click(await screen.findByTestId("mode-modal-ok"));
+    await waitFor(() => expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "false"));
+    await user.type(screen.getByTestId("chat-input"), "mock turn");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByText("Mock replied");
+    expect(assistantTurn).toHaveBeenCalledWith("mock turn");
+    await user.click(screen.getByTestId("mode-real"));
+    await waitFor(() => expect(screen.getByTestId("chat-mode-chip")).toHaveTextContent("REAL AGENT"));
+    expect(screen.queryByText("Mock replied")).toBeNull();
+    await user.click(screen.getByTestId("mode-modal-ok"));
+    await waitFor(() => expect(screen.getByTestId("chat-note")).toHaveTextContent("REAL chat is optional"));
+    await user.type(screen.getByTestId("chat-input"), "real pending");
+    await user.click(screen.getByTestId("chat-send"));
+    expect(chatTurn).toHaveBeenCalledWith({ message: "real pending", history: [] });
+    await user.click(screen.getByTestId("mode-mock"));
+    await waitFor(() => expect(screen.getByTestId("chat-mode-chip")).toHaveTextContent("SIMULATED"));
+    expect(assistantTurn).toHaveBeenCalledTimes(1);
+    await act(async () => answerReal({ ok: true, body: { reply: "stale Real answer", steps: [] } }));
+    expect(screen.queryByText("stale Real answer")).toBeNull();
+    await user.type(screen.getByTestId("chat-input"), "new mock turn");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByText("Mock replied");
+    expect(assistantTurn).toHaveBeenLastCalledWith("new mock turn");
+    expect(chatTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it("header Reset clears every dashboard section, blocks sends while pending, and rejects a late old turn", async () => {
+    const user = userEvent.setup();
+    let answerTurn; let answerReset; let resetCalls = 0;
+    assistantTurn.mockImplementation(() => new Promise((resolve) => { answerTurn = resolve; }));
+    resetWorkspace.mockImplementation(() => { resetCalls += 1; return new Promise((resolve) => { answerReset = resolve; }); });
+    render(<App />);
+    await user.click(await screen.findByTestId("mode-modal-ok"));
+    await user.type(screen.getByTestId("chat-input"), "turn before reset");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-busy");
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByTestId("chat-input")).toBeDisabled();
+    await act(async () => answerTurn({ ok: true, body: { run: { decision: "PERMIT", reason: "stale run" }, reply: { text: "stale after reset" } } }));
+    expect(screen.queryByText("stale after reset")).toBeNull();
+    await act(async () => answerReset(true));
+    await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+    expect(resetCalls).toBe(1);
+    expect(screen.getByTestId("chat-log")).not.toHaveTextContent("turn before reset");
+    expect(screen.getByTestId("evidence-section")).toHaveTextContent("Decision and reason show here after a run.");
+    expect(screen.queryByTestId("evidence-decision")).toBeNull();
+    expect(screen.getByTestId("ro-empty")).toBeInTheDocument();
+    expect(screen.getByText("Reset: your workspace's directory flips and runs are back to defaults.", { exact: false })).toBeInTheDocument();
+  });
+
+  it("a failed header Reset keeps the completed dashboard and honestly says it was not cleared", async () => {
+    const user = userEvent.setup();
+    resetWorkspace.mockResolvedValueOnce(false);
+    assistantTurn.mockResolvedValueOnce({ ok: true, body: { run: { decision: "PERMIT", reason: "retained run" }, obs: null, reply: { text: "keep this reply" } } });
+    render(<App />);
+    await user.click(await screen.findByTestId("mode-modal-ok"));
+    await user.type(screen.getByTestId("chat-input"), "keep this turn");
+    await user.click(screen.getByTestId("chat-send"));
+    await screen.findByText("keep this reply");
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(screen.getByTestId("reset-message")).toHaveTextContent(/failed.*not cleared/i));
+    expect(screen.getByText("keep this reply")).toBeInTheDocument();
+    expect(screen.getByTestId("evidence-decision")).toHaveTextContent("PERMIT");
   });
 });
 

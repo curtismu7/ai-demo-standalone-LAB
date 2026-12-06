@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PolicyGate from "./components/PolicyGate";
 import DiagramTab from "./components/DiagramTab";
 import TalkTrack from "./components/TalkTrack";
@@ -49,7 +49,7 @@ export default function App() {
   // from the address bar. Ids only; an unknown app or a malformed id is ignored entirely.
   const [returned] = useState(() => takeReturn());
   const [story, setStory] = useState(null);
-  const [source, setSource] = useState(null); // null (no modal) until the shell bar's /api/info answers, then follows its Mock | Real switch
+  const [modeInfo, setModeInfo] = useState(null); // one current /api/info snapshot for the header, modal and dashboard
   const [error, setError] = useState(null);
   const [route, setRoute] = useState(hashRoute().route);
   const [lastRun, setLastRun] = useState(null); // the use-cases page's last run; the diagram shows its hops in the expanded boxes
@@ -64,6 +64,7 @@ export default function App() {
   const [presenter, setPresenter] = useState(false);
   const [talkOpen, setTalkOpen] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
+  const [resetState, setResetState] = useState({ generation: 0, pending: false });
   const [resetMsg, setResetMsg] = useState("");
 
   useEffect(() => { getJson("/api/scenarios").then((j) => { setStory(j); setError(null); }, (e) => setError(e.message)); }, []);
@@ -91,22 +92,32 @@ export default function App() {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
+  const resettingRef = useRef(false);
   const reset = useCallback(async () => {
+    if (resettingRef.current) return; // repeated clicks share the one pending server Reset
+    resettingRef.current = true;
+    // Invalidate this turn immediately; a second click while the server works changes no client state.
+    setResetState((s) => ({ generation: s.generation + 1, pending: true }));
     const ok = await resetWorkspace().catch(() => false);
-    setResetSignal((n) => n + 1);
-    setResetMsg(ok ? "Reset: your workspace's directory flips and runs are back to defaults." : "Reset failed on the server; the view was reset.");
+    resettingRef.current = false;
+    setResetState((s) => ({ generation: s.generation + 1, pending: false }));
+    if (ok) {
+      setResetSignal((n) => n + 1);
+      setLastRun(null);
+      setResetMsg("Reset: your workspace's directory flips and runs are back to defaults.");
+    } else setResetMsg("Reset failed on the server; the dashboard was not cleared. Your last run may still be displayed.");
   }, []);
 
   return (
     <div className={`app${presenter ? " app--presenter" : ""}`}>
       <a className="skip" href="#main">Skip to content</a>
-      <ShellBar route={route} onReset={reset} presenter={presenter} onTogglePresenter={() => setPresenter((v) => !v)} talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v), talk: story?.talkTrack ?? [] }} onModeChange={setSource}>
+      <ShellBar route={route} onReset={reset} presenter={presenter} onTogglePresenter={() => setPresenter((v) => !v)} talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v), talk: story?.talkTrack ?? [] }} onModeChange={setModeInfo}>
         <ReturnLink app="ai-demo-standalone" variant="header" />
       </ShellBar>
       <div className="account-row"><AccountChip /></div>
       <main id="main" tabIndex={-1}>
         <ReturnLink app="ai-demo-standalone" />
-        <p className="sr-only" role="status" aria-live="polite">{resetMsg}</p>
+        <p className="sr-only" role="status" aria-live="polite" data-testid="reset-message">{resetMsg}</p>
         {error ? <p className="app-error" role="alert">Could not load the lab ({error}). Is the server running?</p> : !story ? <p className="muted">Loading...</p> : (
           <>
             {presenter && route !== "guide" && (
@@ -114,25 +125,21 @@ export default function App() {
                 {story.talkTrack.filter((t) => (route === "dashboard" || route === "use-cases" ? ["say-first", "one-engine", "groups", "tiers", "who-acting", "unverified"] : ["say-first"]).includes(t.id)).map((t) => <p key={t.id}><strong>{t.title}.</strong> {t.say}</p>)}
               </aside>
             )}
-            {route === "dashboard" && <DashboardOnePage story={story} requestedUc={route === "dashboard" && requested && /^UC/.test(requested) ? requested : null} />}
+            {route === "dashboard" && <DashboardOnePage story={story} requestedUc={requested && /^UC/.test(requested) ? requested : null} modeInfo={modeInfo} resetSignal={resetSignal} resetGeneration={resetState.generation} resetting={resetState.pending} />}
             {route === "use-cases" && <UseCasesPage story={story} resetSignal={resetSignal} requestedId={requested} onSelect={pickScenario} onRunHere={runHere} onRun={setLastRun} />}{route === "guide" && <GuidePage story={story} resetSignal={resetSignal} lastRun={lastRun} />}
-            {route === "observability" && <ObservabilityPage />}
+            {route === "observability" && <ObservabilityPage resetSignal={resetSignal} />}
             {route === "welcome" && <WelcomePage />}
             {route === "airline" && <AirlinePage />}
             {route === DIAGRAM_ROUTE && <DiagramRoute resetSignal={resetSignal} lastRun={lastRun} />}
           </>
         )}
       </main>
-      <ModeModal mode={source} lines={MODE_LINES} storageKey="aidemo-mode" />
+      <ModeModal mode={modeInfo?.mode ?? null} lines={MODE_LINES} storageKey="aidemo-mode" />
     </div>
   );
 }
 
-// The dashboard route is the P2 one-page layout; the guided-walk runner stays reachable on
-// the Use Cases tab (the full scenario list, tabs and obligation resolution live there).
-function DashboardPage({ story }) {
-  return <DashboardOnePage story={story} />;
-}
+// The guided-walk runner stays on Use Cases; that page owns its scenario list and obligations.
 
 // The Guide page: the diagram view plus the talk track, under one h1.
 function GuidePage({ story, resetSignal, lastRun }) {

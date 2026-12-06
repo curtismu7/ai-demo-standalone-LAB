@@ -5,7 +5,7 @@
 // Airline copy everywhere; engine tool names stay as-is (renaming is plan phase P6).
 import { useCallback, useEffect, useRef, useState } from "react";
 import Json from "../components/Json";
-import { assistantTurn, assistantBrainInfo, assistantBrainTurn, getInfo, chatMeta, chatTurn } from "../api";
+import { assistantTurn, assistantBrainInfo, assistantBrainTurn, chatMeta, chatTurn, getInfo } from "../api";
 import { visible } from "../safeText";
 import ChainView from "../components/ChainView.jsx";
 import RealExchangePanel from "../components/RealExchangePanel.jsx";
@@ -112,7 +112,7 @@ export function PlanSection({ run, brainUsed }) {
   return (
     <section className="panel" id="dash-plan" aria-labelledby="dash-plan-h" data-testid="plan-section">
       <h2 id="dash-plan-h">Agent &amp; tools <span className="tag">Agent</span></h2>
-      <p data-testid="plan-line">The agent planned one tool call: <code>{visible(run.tool)}</code> — brain: <b data-testid="brain-label">{brainUsed === "langgraph" ? "LangGraph (gpt-oss-20b)" : "Scripted"}</b></p>
+      <p data-testid="plan-line">The agent planned one tool call: <code>{visible(run.tool)}</code> — brain: <b data-testid="brain-label">{brainUsed === "langgraph" ? "LangGraph (gpt-oss-20b)" : brainUsed === "scripted" ? "Scripted" : "Unknown (execution not reported)"}</b></p>
       <Json value={{ tool: run.tool, args, decision: run.decision, code: run.code ?? null }} label="The tool-call plan" hot={["tool", "amount", "code"]} />
       <p className="muted" data-testid="token-exchange-line">Token exchange (RFC 8693): the delegated token carries <code>sub={visible(run.user)}</code>, <code>{`act={ sub: ${visible(run.act?.sub || "(none)")} }`}</code> — the consent exchange is the only place <code>act</code> is minted.</p>
     </section>
@@ -225,8 +225,9 @@ export function ChatDraftBridge({ requestedUc, ready }) {
   return null;
 }
 
-export default function DashboardPage({ story, requestedUc }) {
-  const [info, setInfo] = useState({ mode: "mock", realAvailable: false });
+export default function DashboardPage({ story, requestedUc, modeInfo: providedInfo = null, resetSignal = 0, resetGeneration = 0, resetting = false }) {
+  const [localInfo, setLocalInfo] = useState(null);
+  const info = providedInfo ?? localInfo ?? { mode: "mock", realAvailable: false };
   const [meta, setMeta] = useState(null);
   const [results, setResults] = useState([]);
   const [brainAvailable, setBrainAvailable] = useState(false);
@@ -239,34 +240,52 @@ export default function DashboardPage({ story, requestedUc }) {
   const latest = results.at(-1);
   const run = latest?.run ?? null;
   const lastAnswer = latest?.head ?? null;
-  const brainUsed = latest?.brain ?? "scripted";
+  const brainUsed = latest?.brain ?? null;
   const hops = run?.demoHops ?? run?.hops ?? [];
   const live = useRevealedHops({ hops, runKey: `${results.length}-${run?.traceId ?? "empty"}`, holds: "terminal", replay });
   useEffect(() => {
     let alive = true;
-    getInfo().then(async (i) => {
-      if (!alive) return;
-      setInfo(i);
-      if (i.mode === "mock" && alive) setMeta({ agent: { configured: false } });
-      if (i.mode === "real") {
-        const m = await chatMeta().catch(() => ({ agent: { configured: false, reason: "The Real agent configuration could not be read." } }));
-        if (alive) setMeta(m);
-      }
-    }).catch(() => {});
+    if (!providedInfo) getInfo().then((i) => { if (alive) setLocalInfo(i); }).catch(() => {});
     assistantBrainInfo().then((r) => { if (alive) setBrainAvailable(Boolean(r.body?.available)); }).catch(() => {});
     return () => { alive = false; };
-  }, []);
+  }, []); // standalone tests may supply the same App-owned snapshot as a prop
+  useEffect(() => {
+    let alive = true;
+    setMeta(info.mode === "mock" ? { agent: { configured: false } } : null);
+    if (info.mode === "real") chatMeta().then((m) => { if (alive) setMeta(m); }).catch(() => { if (alive) setMeta({ agent: { configured: false, reason: "The Real agent configuration could not be read." } }); });
+    return () => { alive = false; };
+  }, [info.mode]);
+  const requestGeneration = useRef(0);
+  const previousMode = useRef(info.mode);
+  const previousResetGeneration = useRef(resetGeneration);
+  const previousResetSignal = useRef(resetSignal);
+  if (previousMode.current !== info.mode || previousResetGeneration.current !== resetGeneration) {
+    // Invalidate before committing the replacement mode/session; a later promise cannot restore it.
+    requestGeneration.current += 1;
+    if (previousMode.current !== info.mode || previousResetSignal.current !== resetSignal) {
+      setResults([]); // failed Reset keeps completed evidence; only a mode switch or successful Reset clears it
+      setQcOpen(false);
+    }
+    previousMode.current = info.mode;
+    previousResetGeneration.current = resetGeneration;
+    previousResetSignal.current = resetSignal;
+  }
   const onReplay = () => { live.replay(); setReplay((n) => n + 1); };
   const closeQc = useCallback(() => { setQcOpen(false); requestAnimationFrame(() => qcOpenerRef.current?.focus()); }, []);
   const send = useCallback(async (text, history = []) => {
+    if (resetting) return { error: true, text: "Reset is pending. Please wait before sending another turn." };
+    const generation = requestGeneration.current;
     const useBrain = info.mode !== "real" && cfg.brain === "langgraph" && brainAvailable;
     const r = info.mode === "real" ? await chatTurn({ message: text, history: mapChatHistory(history) }).catch(() => ({ ok: false, body: {} }))
       : useBrain ? await assistantBrainTurn(text).catch(() => ({ ok: false, body: {} })) : await assistantTurn(text).catch(() => ({ ok: false, body: {} }));
+    if (generation !== requestGeneration.current) return null; // pinned panel then finishes busy; no state is appended
     const out = normalizeChatResult(r.body ?? {});
     const fail = r.ok ? null : r.body?.message || r.body?.detail || "The assistant could not answer. Is the server running?";
-    if (r.ok && out.run) setResults((all) => [...all, { run: out.run, head: out.head, brain: r.body?.reply?.brain === "langgraph" || useBrain ? "langgraph" : "scripted" }]);
+    const returnedBrain = r.body?.brain ?? r.body?.reply?.brain ?? out.run?.brain;
+    const brain = returnedBrain === "langgraph" ? "langgraph" : returnedBrain === "scripted" ? "scripted" : null;
+    if (r.ok && out.run) setResults((all) => generation === requestGeneration.current ? [...all, { run: out.run, head: out.head, brain }] : all);
     return { text: fail || out.text, error: Boolean(fail), run: out.run ? { ok: out.run.decision === "PERMIT", headline: out.run.decision, detail: out.run.reason } : null };
-  }, [info.mode, cfg.brain, brainAvailable]);
+  }, [info.mode, cfg.brain, brainAvailable, resetting]);
   useEffect(() => {
     // The pinned ChatPanel has no focusable descendant until its form is reached. A native
     // focus proxy keeps the transcript and its scroll container in the normal Tab order.
@@ -285,6 +304,7 @@ export default function DashboardPage({ story, requestedUc }) {
   const status = run ? (run.decision === "OBLIGATION" ? "held" : "done") : "ready";
   return (
     <div className="dashboard-page" data-testid="dashboard-page">
+      <div key={`${info.mode}-${resetSignal}`} inert={resetting ? "" : undefined} aria-busy={resetting || undefined} data-testid="dashboard-session">
       <h1>Customer dashboard</h1>
       <p className="muted" data-testid="dash-brand">Ask the {story?.cast?.castBrand ?? "airline"} agent, watch each authorization step, and see the evidence behind every answer — one step at a time.</p>
       <StepTiles active={run ? "evidence" : "signin"} idPrefix="dash" />
@@ -304,6 +324,8 @@ export default function DashboardPage({ story, requestedUc }) {
       <div id="dash-products"><ProductsSection run={run} /></div>
       <div id="dash-talk"><TalkTrackSection run={run} /></div>
       <p className="muted">Run a real use case from <a href="#/use-cases">Use Cases</a> to resolve an obligation (consent, MFA, CIBA) with its receipt. Product roles are illustrative Mock cast; <b>PingOne versus PingFederate as the IdP is not a sign-in configuration decision made by this lab.</b></p>
+      </div>
+      {resetting && <p role="status" data-testid="reset-pending">Reset pending. Sending and new dashboard changes are disabled.</p>}
       <QuickConfigDialog isOpen={qcOpen} onClose={closeQc} config={cfg} onChange={(key, value) => setCfg((c) => ({ ...c, [key]: value }))} brainAvailable={brainAvailable} />
     </div>
   );

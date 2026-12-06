@@ -20,14 +20,16 @@ export function createAssistantEngine({ workspaces, receiptsOf, brainTurn, recor
         if (folded) return folded;
       } catch { /* the selected optional planner failed: disclose the deterministic path below */ }
     }
+    // A configured but failed sidecar still answers through the deterministic Scripted executor.
+    const labelled = (out) => ({ ...out, brain: 'scripted', ...(out.reply ? { reply: { ...out.reply, brain: 'scripted' } } : {}) });
     const routed = matchTurn(message.slice(0, 500));
-    if (routed.handling === 'unknown') return UNKNOWN();
+    if (routed.handling === 'unknown') return labelled(UNKNOWN());
     if (routed.handling === 'redirect') {
       return { handling: 'redirect', ucId: routed.ucId, lab: routed.lab,
         reply: { text: `That story lives in its own lab: ${routed.lab}. Open it from the shelf.`, by: 'agent', outcome: 'HANDOFF', ucId: routed.ucId, tool: null } };
     }
     const sc = SCENARIOS.find((s) => s.id === routed.scenarioId);
-    if (!sc) return UNKNOWN();
+    if (!sc) return labelled(UNKNOWN());
     const amount = routed.amount ?? sc.amount;
     const v = workspaces.state(ws);
     const dir = v.directory || structuredClone(DEFAULT_DIRECTORY);
@@ -57,6 +59,6 @@ export function createAssistantEngine({ workspaces, receiptsOf, brainTurn, recor
     const by = verdict.decision === 'OBLIGATION' ? 'gateway' : 'authorize';
     return { handling: 'in-app', ucId: sc.ucId, scenarioId: sc.id, decision: verdict.decision, say: verdict.reason,
       obligation: obligation ?? undefined, run, hops: run.hops, demoHops: run.demoHops, tokens10: run.tokens10,
-      reply: { text: verdict.reason, by, outcome: verdict.decision, ucId: sc.ucId, tool: sc.tool }, ...head };
+      reply: { text: verdict.reason, by, outcome: verdict.decision, ucId: sc.ucId, tool: sc.tool, brain: 'scripted' }, ...head, brain: 'scripted' };
   };
 }

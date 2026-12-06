@@ -11,11 +11,12 @@ const decisionClass = (d) =>
     : d === "FLIPPED" || d === "CHALLENGED" ? "tag--warn"
     : "tag--deny";
 
-export default function ObservabilityPage() {
+export default function ObservabilityPage({ resetSignal = 0 }) {
   const [runs, setRuns] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    setRuns(null); // a successful Reset must not leave the run table showing the previous workspace
     let alive = true;
     const load = () => getRuns().then(
       (j) => { if (alive) { setRuns(j.runs || []); setError(null); } },
@@ -24,7 +25,7 @@ export default function ObservabilityPage() {
     load();
     const t = setInterval(load, 4000);
     return () => { alive = false; clearInterval(t); };
-  }, []);
+  }, [resetSignal]);
 
   return (
     <div data-testid="observability-page">
