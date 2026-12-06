@@ -162,6 +162,8 @@ try {
     const decision = await page.getByTestId('evidence-decision').innerText();
     check(/PERMIT/.test(decision), `${tag} typed chat produced the actual verdict (${decision.trim()})`);
     check(await page.getByTestId('chain-view').count() === 1, `${tag} the chain view rendered`);
+    check(await page.getByText('Token chain map', { exact: true }).count() === 0 && await page.getByTestId('chain-map').count() === 0 && await page.getByTestId('density-toggle').count() === 0, `${tag} no token chain map or density control is rendered`);
+    check(await page.getByTestId('token-cards').count() === 1, `${tag} the raw token evidence remains`);
     await page.getByTestId('ro-wrap').waitFor({ timeout: 15000 });
     check(Boolean(runId && recordBody && recordBody.record?.runId === runId && recordBody.record?.source === 'mock'), `${tag} run observability shows the new run's actual record (${runId})`);
     check((await page.getByTestId('chat-log').innerText()).includes('tier "Standard" permits get_balance'), `${tag} the reply quotes the actual engine result`);

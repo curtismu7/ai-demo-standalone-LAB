@@ -1,6 +1,6 @@
 # Full-width dashboard agent and prompt dropdown spec
 
-**Status:** agreed for implementation; owner visual acceptance still required  **Owner:** Curtis Muir
+**Status:** owner subsequently requested removal of the visual Token chain map; updated visual acceptance still required  **Owner:** Curtis Muir
 
 ## Goal
 Make the crowded AI Demo dashboard readable: replace the long wall of prompt buttons with one native dropdown and present the standard agent component as a full-width section above Evidence, not as a sticky left-hand column.
@@ -9,7 +9,7 @@ Make the crowded AI Demo dashboard readable: replace the long wall of prompt but
 1. The dashboard renders one labelled `Choose a sample prompt` select containing every existing scenario. No `chat-starter` button wall is rendered.
 2. Choosing a scenario fills the existing shared ChatPanel composer without sending a request; the existing Send / Enter path produces the same Mock result and evidence. Repeating a choice is possible.
 3. At desktop and phone widths the agent and Evidence stack in normal document flow. The agent is not sticky, narrow-column-flexing, or constrained to a viewport-height transcript.
-4. Existing Use Cases prefill, free-text input, mode reset, evidence, observability and accessible labels continue to work. All four Chromium viewports pass the existing axe assertions and have no horizontal overflow.
+4. Existing Use Cases prefill, free-text input, mode reset, evidence, observability and accessible labels continue to work. Neither dashboard location shows a Token chain map or density controls; Chain and raw Tokens remain. All four Chromium viewports pass the existing axe assertions and have no horizontal overflow.
 5. The complete local gate, production browser walk, immutable vendored-file checks and fresh CI pass on the exact revised head; independent review precedes visual-ready status.
 
 ## Unhappy paths

@@ -1,6 +1,6 @@
 // The one-page dashboard: five sections, jump tiles, the assistant turn filling everything.
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import DashboardPage, { StepTiles, PlanSection, EvidenceSection, ProductsSection, TalkTrackSection } from "./DashboardPage";
 import ChatPanel from "../chat-agent/ChatPanel.jsx";
@@ -162,58 +162,17 @@ describe("EvidenceSection", () => {
   });
 });
 
-describe("EvidenceSection chain map (the 10-step row)", () => {
-  beforeEach(() => { window.localStorage.clear(); });
-  it("a run with demoHops derives the 10 steps: obligation hops hold their steps", () => {
-    render(<EvidenceSection run={{ ...RUN, demoHops: DEMO_HOPS }} />);
-    for (const id of ["signin", "prompt", "agent", "llm", "agent-token", "exchange", "gateway", "reply"]) {
-      expect(screen.getByTestId(`chain-step-${id}`).dataset.state).toBe("ok");
-    }
-    expect(screen.getByTestId("chain-step-llm").textContent).toContain("LLM");
-    expect(screen.getByTestId("chain-step-authorize").dataset.state).toBe("held");
-    expect(screen.getByTestId("chain-step-tool").dataset.state).toBe("held");
-  });
-  it("a DENY run marks the right steps DENIED and NOT IN RUN", () => {
-    const denyHops = DEMO_HOPS.map((h) =>
-      h.kind === "authorize-decision" ? { ...h, verdict: "deny" }
-      : h.kind === "tool-held" ? { ...h, kind: "tool-refused", verdict: "deny" }
-      : h);
-    denyHops.splice(9, 1); // the reply never happened: the step is not in this run
-    render(<EvidenceSection run={{ ...RUN, decision: "DENY", demoHops: denyHops }} />);
-    expect(screen.getByTestId("chain-step-authorize").dataset.state).toBe("deny");
-    expect(screen.getByTestId("chain-step-tool").dataset.state).toBe("deny");
-    expect(screen.getByTestId("chain-step-tool").textContent).toContain("denied");
-    expect(screen.getByTestId("chain-step-reply").dataset.state).toBe("not-in-run");
-    expect(screen.getByTestId("chain-step-signin").dataset.state).toBe("ok");
-  });
-  it("an OBLIGATION run with an all-obligation hop set marks the Authorize and tool steps HELD", () => {
-    const holdHops = DEMO_HOPS.map((h) => (h.kind === "tool-held" || h.kind === "authorize-decision" ? { ...h, verdict: "obligation" } : h));
-    render(<EvidenceSection run={{ ...RUN, demoHops: holdHops }} />);
-    expect(screen.getByTestId("chain-step-authorize").dataset.state).toBe("held");
-    expect(screen.getByTestId("chain-step-tool").dataset.state).toBe("held");
-  });
-  it("a run without demoHops still shows the section (every step not in run)", () => {
-    render(<EvidenceSection run={RUN} />);
-    expect(screen.getByTestId("chain-step-exchange").dataset.state).toBe("not-in-run");
-  });
-  it("the density toggle persists and survives a throwing localStorage", () => {
-    render(<EvidenceSection run={{ ...RUN, demoHops: DEMO_HOPS }} />);
-    expect(screen.getByTestId("chain-density-detailed").getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByTestId("chain-density-compact"));
-    expect(screen.getByTestId("chain-density-compact").getAttribute("aria-pressed")).toBe("true");
-    expect(window.localStorage.getItem("ud_chain_density")).toBe("compact");
-    cleanup();
-    const get = Storage.prototype.getItem, set = Storage.prototype.setItem;
-    Storage.prototype.setItem = () => { throw new Error("quota"); };
-    Storage.prototype.getItem = () => { throw new Error("blocked"); };
-    try {
-      render(<EvidenceSection run={{ ...RUN, demoHops: DEMO_HOPS }} />);
-      expect(screen.getByTestId("chain-density-compact").getAttribute("aria-pressed")).toBe("true");
-      fireEvent.click(screen.getByTestId("chain-density-detailed"));
-      expect(screen.getByTestId("chain-density-detailed").getAttribute("aria-pressed")).toBe("true");
-    } finally {
-      Storage.prototype.getItem = get; Storage.prototype.setItem = set;
-    }
+describe("EvidenceSection without the token chain map", () => {
+  it("keeps the execution chain and token cards without either map or its density controls", () => {
+    render(<DashboardPage story={STORY} />);
+    const legacy = screen.getByTestId("evidence-section");
+    expect(within(legacy).getByRole("heading", { name: "Chain" })).toBeTruthy();
+    expect(within(legacy).getByRole("heading", { name: "Tokens" })).toBeTruthy();
+    expect(screen.queryAllByText("Token chain map")).toHaveLength(0);
+    expect(screen.queryByTestId("chain-map")).toBeNull();
+    expect(screen.queryByTestId("chain-map-empty")).toBeNull();
+    expect(screen.queryByTestId("density-toggle")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Chain map density" })).toBeNull();
   });
 });
 

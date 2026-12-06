@@ -28,18 +28,6 @@ html { font-size: var(--fs, 16px); }
 /* The host adds a keyboard-focus proxy to the pinned, scrollable transcript. */
 .chat-scroll-proxy:focus { position: static; width: 100%; height: auto; padding: var(--space-2); overflow: visible; clip: auto; white-space: normal; }
 .evidence-pane :is(button, input, select, textarea), .chat-panel :is(button, input, select, textarea) { letter-spacing: 0; }
-.chain-map-details { margin-top: var(--space-4); }
-.chain-map-details summary { cursor: pointer; font-weight: 600; }
-.chain-map-details .btn-row { margin-block: var(--space-3); }
 /* App-owned visual normalization; the pinned source still declares italic (check-css T5 advisory). */
 .ro-chain-missing { font-style: normal; }
-/* Shared button badges are for actor labels, not the three spans of a legacy step button. */
-.chain-map-details .cm-step { align-items: flex-start; text-align: left; }
-.chain-map-details .cm-step > .cm-n, .chain-map-details .cm-step > .cm-label, .chain-map-details .cm-step > .cm-state {
-  display: block; width: auto; height: auto; min-width: 0; padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none;
-}
-.chain-map-details .cm-step > .cm-n { background: transparent; }
-.chain-map-details .cm-row > li { display: block; width: auto; height: auto; padding: 0; margin: 0; }
-.chain-map-density[data-density="compact"] .cm-label { display: none; }
-.chain-map-density[data-density="compact"] .cm-step { min-width: 0; padding: 4px 8px; }
 @media (max-width: 600px) { .app { padding-inline: var(--space-2); } }

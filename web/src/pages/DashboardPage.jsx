@@ -12,8 +12,6 @@ import RealExchangePanel from "../components/RealExchangePanel.jsx";
 import RunObs, { headOf } from "../components/RunObs.jsx";
 import TokenCardsPanel from "../components/TokenCardsPanel.jsx";
 import QuickConfigDialog, { readConfig } from "../components/QuickConfigDialog.jsx";
-import ChainMap from "../components/evidence/ChainMap.jsx";
-import { deriveChainSteps, readDensity, writeDensity } from "../components/evidence/chainSteps.js";
 import AgentColumn from "../agent-run/AgentColumn.jsx";
 import EvidenceColumn from "../agent-run/EvidenceColumn.jsx";
 import ChatPanel from "../chat-agent/ChatPanel.jsx";
@@ -118,14 +116,9 @@ export function PlanSection({ run, brainUsed }) {
   );
 }
 
-/** Section 3: the evidence — the Authorize decision, the 10-step chain map (click a step
- *  to open the hop detail), the reel and the sequence view (ChainView, driven by Quick
- *  Config when wired), and the run's raw MOCK token cards. These views live INSIDE the
- *  Evidence section; there is no separate token-chain card. */
+/** Section 3: the evidence — the Authorize decision, the sequence view and raw MOCK
+ *  token cards. The visual token chain map is intentionally not displayed. */
 export function EvidenceSection({ run, cfg }) {
-  const [density, setDensity] = useState(() => readDensity());
-  const steps = deriveChainSteps(run?.demoHops ?? []);
-  const pickDensity = (v) => { setDensity(v); writeDensity(v); };
   return (
     <section className={`tri${cfg?.theme === "white" ? " tri--white" : ""}`} id="dash-evidence" aria-label="Evidence" data-testid="evidence-section">
       <div className="panel lane lane-authorize">
@@ -136,21 +129,6 @@ export function EvidenceSection({ run, cfg }) {
             <p className="muted" data-testid="evidence-reason">{visible(run.reason || "")}</p>
           </>
         ) : <p className="muted">Decision and reason show here after a run.</p>}
-        <h3>Token chain map</h3>
-        {run && (
-          <div className="btn-row" role="group" aria-label="Chain map density" data-testid="density-toggle">
-            {["detailed", "compact"].map((d) => (
-              <button key={d} type="button" aria-pressed={density === d} data-testid={`chain-density-${d}`} onClick={() => pickDensity(d)}>
-                {d === "detailed" ? "Detailed" : "Compact"}
-              </button>
-            ))}
-          </div>
-        )}
-        {run ? (
-          <div data-density={density}>
-            <ChainMap steps={steps} />
-          </div>
-        ) : <p className="muted" data-testid="chain-map-empty">The ten steps of the run light up here.</p>}
       </div>
       <div className="panel lane lane-gateway">
         <h2>Chain</h2>
@@ -264,7 +242,6 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
   const [results, setResults] = useState([]);
   const [brainAvailable, setBrainAvailable] = useState(false);
   const [view, setView] = useState("sequence");
-  const [density, setDensity] = useState(() => readDensity());
   const [qcOpen, setQcOpen] = useState(false);
   const [cfg, setCfg] = useState(() => readConfig());
   const [replay, setReplay] = useState(0);
@@ -366,7 +343,6 @@ export default function DashboardPage({ story, requestedUc, modeInfo: providedIn
           <div id="dash-plan"><PlanSection run={run} brainUsed={brainUsed} /></div>
           <RunObs head={lastAnswer ? headOf(lastAnswer) : null} />
           <RealExchangePanel realAvailable={info.realAvailable} />
-          <details className="chain-map-details" open><summary>Token chain map</summary><div className="btn-row" role="group" aria-label="Chain map density" data-testid="density-toggle">{["detailed", "compact"].map((d) => <button key={d} type="button" aria-pressed={density === d} data-testid={`chain-density-${d}`} onClick={() => { setDensity(d); writeDensity(d); }}>{d === "detailed" ? "Detailed" : "Compact"}</button>)}</div><div data-density={density} className="chain-map-density"><ChainMap steps={deriveChainSteps(hops)} /></div></details>
         </EvidenceColumn>
       </section>
       </div>
