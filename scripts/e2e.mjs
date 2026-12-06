@@ -20,8 +20,9 @@ import { chromium } from 'playwright';
 import { startFakePingOne, USER_CLIENT_ID, USER_CLIENT_SECRET, DEMO_USERNAME, DEMO_PASSWORD, ENV_ID } from '../server/test/fakePingone.js';
 
 const require = createRequire(import.meta.url);
-// axe is an optional local checker, not a new lab runtime dependency. Supply its path
-// explicitly (E2E_AXE) or reuse one already available in a workspace dependency tree.
+// axe is a required accessibility checker during this test walk, not a runtime dependency.
+// The root devDependency makes a clean CI `npm ci` self-contained; E2E_AXE remains an
+// explicit local path override for offline/alternate tooling, and never omits a check.
 const axeSource = fs.readFileSync(process.env.E2E_AXE || require.resolve('axe-core/axe.min.js'), 'utf8');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const shots = process.env.E2E_SHOTS || path.join(root, '.data', 'e2e-screenshots');

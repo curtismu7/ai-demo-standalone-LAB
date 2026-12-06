@@ -6,6 +6,7 @@ import MovieReel from "./MovieReel";
 import StepDetailPanel from "./StepDetailPanel";
 import ActorCard from "./ActorCard";
 import { actorOf, actorsIn, verdictWord, verdictState } from "./lanes";
+import { callOf, callText } from "./calls";
 import { TOKENS, UC1_DENY_RUN, UC1_RUN } from "./fixtures";
 import { setJsonView } from "../components/JsonPane";
 
@@ -21,6 +22,11 @@ function Harness({ hops, view = "seq", start = null }) {
   );
 }
 const detail = () => screen.getByTestId("step-detail");
+async function expectLabelInName(root) {
+  const axe = (await import("axe-core")).default;
+  const result = await axe.run(root, { runOnly: { type: "rule", values: ["label-content-name-mismatch"] } });
+  expect(result.violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) }))).toEqual([]);
+}
 const JWT = /[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/;
 // Every string the page shows or announces: each text node on its own (textContent would glue neighbouring cells into
 // false matches), plus the title and aria-label attributes.
@@ -46,7 +52,7 @@ describe("sequence view", () => {
       expect(screen.getByRole("button", { name: `${label} actor details (top)` })).toBeTruthy();
       expect(screen.getByRole("button", { name: `${label} actor details (bottom)` })).toBeTruthy();
     }
-    expect(screen.getAllByRole("button", { name: /^Step \d/ })).toHaveLength(UC1_RUN.length);
+    expect(screen.getAllByRole("button", { name: /\d · / })).toHaveLength(UC1_RUN.length);
     // a same-actor hop is drawn as a note box, not an arrow
     expect(screen.getByTestId("row-8").querySelector(".sq-note")).toBeTruthy();
     expect(screen.getByTestId("row-8").querySelector(".sq-msg")).toBeNull();
@@ -116,6 +122,15 @@ describe("sequence view", () => {
     expect(screen.getByTestId("slow-badge").textContent).toBe("Slow mode — 3/8");
   });
 
+  test("accessible names include the visible control and arrow labels (WCAG 2.5.3)", async () => {
+    render(<SequenceView hops={UC1_RUN} selected={null} onSelect={() => {}} />);
+    expect(screen.getByTitle("Smaller text")).toHaveAttribute("aria-label", "small text A−");
+    expect(screen.getByTitle("Larger text")).toHaveAttribute("aria-label", "large text A+");
+    expect(screen.getByTestId("row-1")).not.toHaveAttribute("aria-label");
+    expect(screen.getByRole("button", { name: /1 · Sign-in/ }).textContent).toContain(callText(callOf(UC1_RUN[0], UC1_RUN)));
+    await expectLabelInName(screen.getByTestId("sequence-view"));
+  });
+
   test("zoom and text size change the drawing and Reset puts them back", () => {
     render(<SequenceView hops={UC1_RUN} selected={null} onSelect={() => {}} />);
     const svg = screen.getByTestId("sequence-svg");
@@ -123,7 +138,7 @@ describe("sequence view", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(screen.getByTestId("seq-zoom").textContent).toBe("110%");
     expect(Number(svg.getAttribute("width"))).toBeCloseTo(w * 1.1, 5);
-    fireEvent.click(screen.getByRole("button", { name: "large text" }));
+    fireEvent.click(screen.getByTitle("Larger text"));
     expect(screen.getByTestId("sequence-view").getAttribute("data-font")).toBe("large");
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(svg.getAttribute("data-zoom")).toBe("fit");
@@ -152,12 +167,21 @@ describe("sequence view", () => {
 });
 
 describe("movie reel", () => {
+  test("a frame's accessible name includes every visible number, actor, arrow label, narrative and fact", async () => {
+    render(<MovieReel hops={UC1_RUN} selected={null} onSelect={() => {}} />);
+    const frame = screen.getByTestId("frame-1");
+    expect(frame).not.toHaveAttribute("aria-label");
+    expect(frame).toHaveTextContent(UC1_RUN[0].narrative);
+    expect(frame).toHaveTextContent(UC1_RUN[0].fact);
+    await expectLabelInName(screen.getByTestId("movie-reel"));
+  });
+
   test("one frame per hop with number, lane, title, the one fact and a status word; clicking a frame opens its detail", () => {
     render(<Harness hops={UC1_RUN} view="reel" />);
     const f1 = screen.getByTestId("frame-1");
     expect(f1).toHaveTextContent(UC1_RUN[0].narrative);
     expect(f1.textContent).toContain("Sign-in");
-    expect(f1).toHaveAttribute("aria-label", "Step 1, Sign-in, Mock IdP, done");
+    expect(f1).not.toHaveAttribute("aria-label");
     expect(f1).toHaveAttribute("title", UC1_RUN[0].narrative);
     const f4 = screen.getByTestId("frame-4");
     expect(f4.textContent).toBe(`4Mock IdPExchange${UC1_RUN[3].narrative}scope narrowed 4 → 1done`);
@@ -400,7 +424,8 @@ describe("hops not in this run", () => {
     expect(chip.getAttribute("aria-expanded")).toBe("true");
     expect(ids("row-")).toEqual([...RAN_NS, 4, 10]);
     expect(screen.getByTestId("row-4").getAttribute("data-verdict")).toBe("skip");
-    expect(screen.getByTestId("row-10").getAttribute("aria-label")).toMatch(/not in this path/);
+    expect(screen.getByTestId("row-10")).toHaveTextContent(/not in this path/);
+    expect(screen.getByTestId("row-10")).not.toHaveAttribute("aria-label");
     expect(screen.getByTestId("actor-database")).toBeTruthy();
   });
 

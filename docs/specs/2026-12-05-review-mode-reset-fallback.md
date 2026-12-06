@@ -5,6 +5,12 @@
 **Tier:** 2 — colleague-facing demo; publish as a draft only after exact-head review
 **Scope:** corrections to `final-ui/convert`; the original conversion and immutable shared snapshots remain intact.
 
+## Follow-up: reproducible browser accessibility gate
+
+The production E2E requires `axe-core/axe.min.js` and must load that from a declared, lockfile-pinned development dependency on a clean `npm ci`, with no `E2E_AXE` override. It is used only by the test script and is never shipped in the web bundle or server runtime. This repairs the CI dependency resolution without skipping or weakening any axe assertion; after the dependency-only change, the complete browser walk and exact-head review are repeated before the next required CI run.
+
+Axe 4.14.1's default WCAG 2.5.3 `label-content-name-mismatch` check then exposed names that omitted or reordered visible labels. On 2026-12-06 the owner approved lab-local, documented accessibility exceptions rather than weakening or excluding that check. Sequence text-size buttons include their visible marks. Composite sequence rows, movie frames and the app-owned chain map derive their accessible names from their visible content rather than overriding it with an incomplete `aria-label`; the visible chain number remains exposed to assistive technology. Only that naming markup, its tests and the two evidence pins change; all visible content, evidence behavior and the approved shared stylesheet remain unchanged. Each affected component has a failing-first regression and a direct axe rule assertion. The complete no-override production Chromium run must again pass all four full axe checks before exact-head review and publication of the correction.
+
 ## Finding and acceptance criteria
 
 1. The header's `/api/info` result must own the dashboard mode as well as the badge and modal. Switching Mock → Real → Mock without a route change must use the selected send API, clear the old session immediately, and prevent a delayed earlier response from entering the replacement session.

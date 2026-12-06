@@ -159,8 +159,9 @@ export default function SequenceView({ hops = [], castHops = null, selected = nu
           <button type="button" aria-pressed={zoom === "fit"} title="Fit the whole width: every lane in view" onClick={() => setZoom("fit")} data-testid="seq-fit">Fit</button>
         </span>
         <span className="sq-grp" role="group" aria-label="Text size">
+          {/* Lab-local WCAG 2.5.3 deviation: include the visible A / A− / A+ marks in each accessible name. */}
           {FONTS.map((f) => (
-            <button type="button" key={f} aria-pressed={font === f} aria-label={`${f} text`} onClick={() => setFont(f)}>{f === "small" ? "A−" : f === "large" ? "A+" : "A"}</button>
+            <button type="button" key={f} aria-pressed={font === f} aria-label={`${f} text A${f === "small" ? "−" : f === "large" ? "+" : ""}`} title={`${f === "small" ? "Smaller" : f === "large" ? "Larger" : "Medium"} text`} onClick={() => setFont(f)}>{f === "small" ? "A−" : f === "large" ? "A+" : "A"}</button>
           ))}
         </span>
         <button type="button" onClick={reset} title="Zoom, text size, speed and slow mode back to their defaults">Reset</button>
@@ -235,7 +236,8 @@ export default function SequenceView({ hops = [], castHops = null, selected = nu
                 ref: (el) => { rowRefs.current[h.n] = el; },
                 className: "sq-row", "data-on": on ? "true" : undefined, "data-pending": pending ? "true" : undefined, "data-verdict": h.verdict || "ok",
                 role: "button", tabIndex: h.n === tabN ? 0 : -1, "aria-current": on ? "step" : undefined,
-                "aria-label": `Step ${label}, ${actorOf(h.from).label} to ${actorOf(h.to).label}${pending ? ", not revealed yet" : ""}`,
+                // Lab-local WCAG 2.5.3 deviation: composite rows use their visible call line and label as their name.
+                // No aria-label overrides or duplicates only part of that evidence.
                 "data-testid": `row-${h.n}`,
                 onClick: () => onSelect?.(h.n), onKeyDown: (e) => onRowKey(e, h.n),
               };
