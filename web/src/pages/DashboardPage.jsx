@@ -5,20 +5,24 @@
 // Airline copy everywhere; engine tool names stay as-is (renaming is plan phase P6).
 import { useCallback, useEffect, useRef, useState } from "react";
 import Json from "../components/Json";
-import { assistantTurn, assistantBrainInfo, assistantBrainTurn } from "../api";
+import { assistantTurn, assistantBrainInfo, assistantBrainTurn, chatMeta, chatTurn, getInfo } from "../api";
 import { visible } from "../safeText";
 import ChainView from "../components/ChainView.jsx";
 import RealExchangePanel from "../components/RealExchangePanel.jsx";
-import { getInfo } from "../api";
 import RunObs, { headOf } from "../components/RunObs.jsx";
 import TokenCardsPanel from "../components/TokenCardsPanel.jsx";
 import QuickConfigDialog, { readConfig } from "../components/QuickConfigDialog.jsx";
-import ChainMap from "../components/evidence/ChainMap.jsx";
-import { deriveChainSteps, readDensity, writeDensity } from "../components/evidence/chainSteps.js";
+import AgentColumn from "../agent-run/AgentColumn.jsx";
+import EvidenceColumn from "../agent-run/EvidenceColumn.jsx";
+import ChatPanel from "../chat-agent/ChatPanel.jsx";
+import { normalizeChatResult } from "../chatResult.js";
+import { mapChatHistory } from "../chatHistory.js";
+import { useRevealedHops } from "../agent-run/useRevealedHops.js";
+import { nowOf } from "../agent-run/nowLine.js";
 
 const GREETING = "Sign in with your customer account to access travel features: bookings, loyalty, flight changes, and more. Or ask me about OAuth, PKCE, MCP, or how AI agents work.";
 
-// The 11 in-app chips: one per wired scenario. Airline wording where the copy allows —
+// The in-app sample prompts. Airline wording where the copy allows —
 // the matcher keys on intent, not on the tool name (which stays as the engine names it).
 const CHIPS = [
   { prompt: "Check my balance", label: "Balance read (delegated token)", ucId: "UC1" },
@@ -93,52 +97,6 @@ export function StepTiles({ active, idPrefix }) {
   );
 }
 
-/** Section 1: composer + chips + the Direct dashboard run panel + the transcript. */
-export function AssistantSection({ transcript, run, onSend, busy, fail, onChip }) {
-  const [text, setText] = useState("");
-  const submit = (e) => { e.preventDefault(); const t = text.trim(); if (!t || busy) return; onSend(t); setText(""); };
-  const chip = run ? run.decision : null;
-  const chipClass = chip === "PERMIT" ? "tag tag--ok" : chip === "OBLIGATION" ? "tag tag--warn" : chip ? "tag tag--deny" : "tag";
-  return (
-    <section className="panel lane lane-browser" id="dash-signin" aria-labelledby="dash-signin-h" data-testid="assistant-section">
-      <h2 id="dash-signin-h">Sign in &amp; ask <span className="tag">Browser</span></h2>
-      <p className="muted">You are signed in as <b>demoUser</b> (Standard tier). Everything below follows from the one prompt you type here.</p>
-      <form className="composer" onSubmit={submit} data-testid="composer">
-        <label className="sr-only" htmlFor="dash-ask">Ask the agent</label>
-        <input id="dash-ask" type="text" maxLength={500} value={text} placeholder='e.g. "Do I need MFA step-up for this change?"'
-          onChange={(e) => setText(e.target.value)} data-testid="dash-ask" />
-        <button type="submit" className="primary" disabled={busy || !text.trim()} data-testid="dash-send">Send</button>
-      </form>
-      <div className="btn-row chips" role="group" aria-label="Suggested prompts" data-testid="dash-chips">
-        {CHIPS.map((c) => (
-          <button key={`${c.ucId}-${c.label}`} type="button" className="mini" disabled={busy} data-testid={`chip-${c.ucId}-${c.label}`}
-            onClick={() => onChip(c.prompt)}>{c.label}</button>
-        ))}
-      </div>
-      <div className="panel direct-run" data-testid="direct-run">
-        <b>Direct dashboard run</b>
-        <div aria-live="polite" data-testid="direct-run-live">
-          {run ? (
-            <p data-testid="direct-run-body">
-              {visible(run.ucId || "")} · {visible(run.scenarioId || "")} —{" "}
-              <span className="outcome-chip"><span className={chipClass}>{visible(run.decision)}</span>{" "}{visible(run.reason || "")}</span>
-            </p>
-          ) : <p className="muted" data-testid="direct-run-empty">Run a prompt (or a chip) and the run lands here.</p>}
-        </div>
-      </div>
-      <div className="transcript" data-testid="transcript" aria-live="polite">
-        {transcript.map((t, i) => (
-          <p key={i} className={t.who === "user" ? "msg msg--user" : "msg"}>
-            <b>{t.who === "user" ? "You" : "Agent"}</b> {visible(t.text)}
-          </p>
-        ))}
-      </div>
-      {busy && <p className="muted" role="status" data-testid="dash-busy">Running the decision chain…</p>}
-      {fail && <p className="field-error" role="alert">{fail}</p>}
-    </section>
-  );
-}
-
 /** Section 2: the plan — the one tool call, the brain label, the token-exchange line. */
 export function PlanSection({ run, brainUsed }) {
   if (!run) return (
@@ -151,21 +109,16 @@ export function PlanSection({ run, brainUsed }) {
   return (
     <section className="panel" id="dash-plan" aria-labelledby="dash-plan-h" data-testid="plan-section">
       <h2 id="dash-plan-h">Agent &amp; tools <span className="tag">Agent</span></h2>
-      <p data-testid="plan-line">The agent planned one tool call: <code>{visible(run.tool)}</code> — brain: <b data-testid="brain-label">{brainUsed === "langgraph" ? "LangGraph (gpt-oss-20b)" : "Scripted"}</b></p>
+      <p data-testid="plan-line">The agent planned one tool call: <code>{visible(run.tool)}</code> — brain: <b data-testid="brain-label">{brainUsed === "langgraph" ? "LangGraph (gpt-oss-20b)" : brainUsed === "scripted" ? "Scripted" : "Unknown (execution not reported)"}</b></p>
       <Json value={{ tool: run.tool, args, decision: run.decision, code: run.code ?? null }} label="The tool-call plan" hot={["tool", "amount", "code"]} />
-      <p className="muted" data-testid="token-exchange-line">Token exchange (RFC 8693): the delegated token carries <code>sub={visible(run.user)}</code>, <code>act={"{ sub: "}{visible(run.act?.sub || "(none)")}"}</code> — the consent exchange is the only place <code>act</code> is minted.</p>
+      <p className="muted" data-testid="token-exchange-line">Token exchange (RFC 8693): the delegated token carries <code>sub={visible(run.user)}</code>, <code>{`act={ sub: ${visible(run.act?.sub || "(none)")} }`}</code> — the consent exchange is the only place <code>act</code> is minted.</p>
     </section>
   );
 }
 
-/** Section 3: the evidence — the Authorize decision, the 10-step chain map (click a step
- *  to open the hop detail), the reel and the sequence view (ChainView, driven by Quick
- *  Config when wired), and the run's raw MOCK token cards. These views live INSIDE the
- *  Evidence section; there is no separate token-chain card. */
+/** Section 3: the evidence — the Authorize decision, the sequence view and raw MOCK
+ *  token cards. The visual token chain map is intentionally not displayed. */
 export function EvidenceSection({ run, cfg }) {
-  const [density, setDensity] = useState(() => readDensity());
-  const steps = deriveChainSteps(run?.demoHops ?? []);
-  const pickDensity = (v) => { setDensity(v); writeDensity(v); };
   return (
     <section className={`tri${cfg?.theme === "white" ? " tri--white" : ""}`} id="dash-evidence" aria-label="Evidence" data-testid="evidence-section">
       <div className="panel lane lane-authorize">
@@ -176,21 +129,6 @@ export function EvidenceSection({ run, cfg }) {
             <p className="muted" data-testid="evidence-reason">{visible(run.reason || "")}</p>
           </>
         ) : <p className="muted">Decision and reason show here after a run.</p>}
-        <h3>Token chain map</h3>
-        {run && (
-          <div className="btn-row" role="group" aria-label="Chain map density" data-testid="density-toggle">
-            {["detailed", "compact"].map((d) => (
-              <button key={d} type="button" aria-pressed={density === d} data-testid={`chain-density-${d}`} onClick={() => pickDensity(d)}>
-                {d === "detailed" ? "Detailed" : "Compact"}
-              </button>
-            ))}
-          </div>
-        )}
-        {run ? (
-          <div data-density={density}>
-            <ChainMap steps={steps} />
-          </div>
-        ) : <p className="muted" data-testid="chain-map-empty">The ten steps of the run light up here.</p>}
       </div>
       <div className="panel lane lane-gateway">
         <h2>Chain</h2>
@@ -248,101 +186,173 @@ export function TalkTrackSection({ run }) {
 
 const SECTIONS = ["signin", "plan", "evidence", "products", "talk"];
 
-export default function DashboardPage({ story, requestedUc }) {
-  const [realAvailable, setRealAvailable] = useState(false);
-  const [transcript, setTranscript] = useState([{ who: "agent", text: GREETING }]);
-  const [run, setRun] = useState(null);
-  const [lastAnswer, setLastAnswer] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [fail, setFail] = useState(null);
-  const [active, setActive] = useState("signin");
-  const [qcOpen, setQcOpen] = useState(false);
-  const qcOpenerRef = useRef(null);
-  const [cfg, setCfg] = useState(() => readConfig());
-  // P2b: the brain toggle. available is what the SERVER says (the sidecar configured);
-  // a LangGraph pick with the sidecar down falls back to Scripted (server-side) and the
-  // label says so — the toggle never lies about what actually ran.
-  const [brainAvailable, setBrainAvailable] = useState(false);
-  const [brainUsed, setBrainUsed] = useState("scripted");
-  const onCfg = useCallback((key, value) => setCfg((c) => ({ ...c, [key]: value })), []);
-  // A11y: on close, focus returns to the "Demo controls" opener (FloatingDialog restores to
-  // the element focused before it opened; the ref keeps that the opener button, always).
-  const closeQc = useCallback(() => { setQcOpen(false); requestAnimationFrame(() => qcOpenerRef.current?.focus()); }, []);
-
-  // The Real PingOne exchange panel is active only when Real mode is configured (AIDEMOLAB_REAL_*).
-  useEffect(() => { getInfo().then((i) => setRealAvailable(Boolean(i?.realAvailable))).catch(() => setRealAvailable(false)); }, []);
-  useEffect(() => { assistantBrainInfo().then((r) => setBrainAvailable(Boolean(r.body?.available))).catch(() => setBrainAvailable(false)); }, []);
-
-  // The brain pick rides refs: send keeps its [] deps (the other session's contract) but must
-  // see the CURRENT toggle, not the mount-time one.
-  const cfgRef = useRef(cfg);
-  cfgRef.current = cfg;
-  const brainAvailableRef = useRef(brainAvailable);
-  brainAvailableRef.current = brainAvailable;
-  const send = useCallback(async (message) => {
-    setBusy(true); setFail(null);
-    setTranscript((t) => [...t, { who: "user", text: message }]);
-    const wantBrain = cfgRef.current.brain === "langgraph" && brainAvailableRef.current;
-    const r = await (wantBrain ? assistantBrainTurn(message) : assistantTurn(message)).catch(() => ({ ok: false, body: {} }));
-    setBrainUsed(r.body?.reply?.brain === "langgraph" ? "langgraph" : "scripted");
-    setBusy(false);
-    if (!r.ok || !r.body.reply) { setFail(r.body.detail || "The assistant could not answer. Is the server running?"); return; }
-    const reply = r.body.reply;
-    setTranscript((t) => [...t, { who: reply.by === "agent" ? "agent" : reply.by, text: reply.text }]);
-    if (r.body.run) setRun(r.body.run);
-    setLastAnswer(r.body);
-  }, []);
-
-  // The obligation pause is answered through the EXISTING Use Cases runner (challenge +
-  // challenge/answer + re-run live there); the dashboard points the visitor at it.
-  const onChip = useCallback((prompt) => send(prompt), [send]);
-
-  // P5 launcher "Runs here": the use case arrives preselected; run its chip prompt once.
-  const ucOfScenario = (scId) => (story?.scenarios ?? []).find((s) => s.id === scId)?.ucId ?? null;
-  const didRun = useRef(false);
-  useEffect(() => {
-    if (didRun.current || !requestedUc) return;
-    const chip = CHIPS.find((c) => c.ucId === requestedUc) ?? (requestedUc === "UC9A" ? CHIPS.find((c) => c.ucId === "UC9A") : null);
-    if (!chip) return;
-    didRun.current = true;
-    send(chip.prompt);
-  }, [requestedUc, send]);
-
-  useEffect(() => {
-    const on = () => {
-      const fromTop = window.scrollY + 120;
-      let cur = SECTIONS[0];
-      for (const id of SECTIONS) {
-        const el = document.getElementById(`dash-${id}`);
-        if (el && el.offsetTop <= fromTop) cur = id;
-      }
-      setActive(cur);
-    };
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
-
-  // scenario seeds stay reachable from the header chips (Use Cases owns the full runner)
-  const seeds = story?.scenarios ?? [];
-  void seeds; void SEEDS; // (the server seeds the directory; kept in sync by /assistant/turn)
-
+// The pinned ChatPanel has no draft prop. This adapter fills its controlled input through
+// React's native setter, including after /api/info causes its keyed remount; it never sends.
+export function DashboardChat({ info, meta, requestedUc, resetting, promptDraft, busy, onPick, onSend, onUcConsumed, session }) {
   return (
-    <div className={`dashboard-page${cfg.theme === "white" ? " dashboard-page--white" : ""}`} data-theme={cfg.theme === "white" ? "light" : "dark"} data-testid="dashboard-page" style={{ fontSize: `${1 + Number(cfg.size) * 0.06}rem` }}>
+    <>
+      <SamplePromptPicker disabled={resetting || busy || meta === null} onPick={onPick} />
+      <ChatPanel key={info.mode} mode={info.mode} meta={meta} onSend={onSend} autoScroll={false} note={{ mock: "MOCK: the existing scenario executor answers; no model or network is called. Optional LangGraph planning never falls back to Anthropic.", real: "REAL chat is optional. The model calls only the existing lab scenario tool; evidence comes from its actual result. The key is write-only." }} />
+      <ChatDraftBridge key={`${info.mode}-${session}`} requestedUc={requestedUc} ready={meta !== null && (info.mode === "mock" || info.mode === "real")} prompt={promptDraft.prompt} request={promptDraft.request} disabled={resetting} onUcConsumed={onUcConsumed} />
+    </>
+  );
+}
+
+export function ChatDraftBridge({ requestedUc, ready, prompt = null, request = 0, disabled = false, onUcConsumed = () => {} }) {
+  const consumed = useRef(false);
+  const appliedRequest = useRef(request); // a replacement session never replays its parent's old request
+  useEffect(() => {
+    if (disabled) return;
+    const chip = CHIPS.find((c) => c.ucId === requestedUc);
+    const fill = (value, focus) => {
+      const el = document.querySelector('[data-testid="dashboard-session"]:not([inert]) [data-testid="chat-input"]:not([disabled])');
+      if (!el || el.closest('[inert]')) return false;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      if (focus) el.focus();
+      return true;
+    };
+    if (!consumed.current && requestedUc && ready && chip && fill(chip.prompt, true)) {
+      consumed.current = true;
+      onUcConsumed(requestedUc); // the parent remembers this across keyed replacement sessions
+    }
+    if (!request || appliedRequest.current === request || !prompt) return;
+    // Never consume a selection before the actual, enabled controlled input accepts it.
+    if (fill(prompt, true)) appliedRequest.current = request;
+  }, [requestedUc, ready, prompt, request, disabled, onUcConsumed]);
+  return null;
+}
+
+function SamplePromptPicker({ onPick, disabled }) {
+  return (
+    <select className="dash-prompt-picker" aria-label="Choose a sample prompt" value="" data-testid="prompt-select" disabled={disabled} onChange={(event) => {
+      const prompt = event.target.value;
+      if (!disabled && prompt) onPick(prompt);
+    }}>
+      <option value="" disabled>Choose a sample prompt</option>
+      {CHIPS.map(({ prompt }) => <option key={prompt} value={prompt}>{prompt}</option>)}
+    </select>
+  );
+}
+
+export default function DashboardPage({ story, requestedUc, modeInfo: providedInfo = null, resetSignal = 0, resetGeneration = 0, resetting = false }) {
+  const [localInfo, setLocalInfo] = useState(null);
+  const info = providedInfo ?? localInfo ?? { mode: "mock", realAvailable: false };
+  const [meta, setMeta] = useState(null);
+  const [results, setResults] = useState([]);
+  const [brainAvailable, setBrainAvailable] = useState(false);
+  const [view, setView] = useState("sequence");
+  const [qcOpen, setQcOpen] = useState(false);
+  const [cfg, setCfg] = useState(() => readConfig());
+  const [replay, setReplay] = useState(0);
+  const [promptDraft, setPromptDraft] = useState({ prompt: null, request: 0 });
+  const [consumedUc, setConsumedUc] = useState(null);
+  const [composerBusy, setComposerBusy] = useState(false);
+  const qcOpenerRef = useRef(null);
+  const latest = results.at(-1);
+  const run = latest?.run ?? null;
+  const lastAnswer = latest?.head ?? null;
+  const brainUsed = latest?.brain ?? null;
+  const hops = run?.demoHops ?? run?.hops ?? [];
+  const live = useRevealedHops({ hops, runKey: `${results.length}-${run?.traceId ?? "empty"}`, holds: "terminal", replay });
+  useEffect(() => {
+    let alive = true;
+    if (!providedInfo) getInfo().then((i) => { if (alive) setLocalInfo(i); }).catch(() => {});
+    assistantBrainInfo().then((r) => { if (alive) setBrainAvailable(Boolean(r.body?.available)); }).catch(() => {});
+    return () => { alive = false; };
+  }, []); // standalone tests may supply the same App-owned snapshot as a prop
+  useEffect(() => {
+    let alive = true;
+    setMeta(info.mode === "mock" ? { agent: { configured: false } } : null);
+    if (info.mode === "real") chatMeta().then((m) => { if (alive) setMeta(m); }).catch(() => { if (alive) setMeta({ agent: { configured: false, reason: "The Real agent configuration could not be read." } }); });
+    return () => { alive = false; };
+  }, [info.mode]);
+  const requestGeneration = useRef(0);
+  const activeSend = useRef(0);
+  const previousMode = useRef(info.mode);
+  const previousResetGeneration = useRef(resetGeneration);
+  const previousResetSignal = useRef(resetSignal);
+  if (previousMode.current !== info.mode || previousResetGeneration.current !== resetGeneration) {
+    // Invalidate results before committing the reset/mode generation. If Reset fails, the retained
+    // panel still owns activeSend and releases selection only after its original completion.
+    requestGeneration.current += 1;
+    if (previousMode.current !== info.mode || resetSignal !== previousResetSignal.current) {
+      activeSend.current += 1;
+      setComposerBusy(false);
+    }
+    if (previousMode.current !== info.mode || previousResetSignal.current !== resetSignal) {
+      setResults([]); // failed Reset keeps completed evidence; only a mode switch or successful Reset clears it
+      setQcOpen(false);
+    }
+    previousMode.current = info.mode;
+    previousResetGeneration.current = resetGeneration;
+    previousResetSignal.current = resetSignal;
+  }
+  const promptDisabled = resetting || composerBusy || meta === null;
+  const onReplay = () => { live.replay(); setReplay((n) => n + 1); };
+  const closeQc = useCallback(() => { setQcOpen(false); requestAnimationFrame(() => qcOpenerRef.current?.focus()); }, []);
+  const send = useCallback(async (text, history = []) => {
+    if (resetting) return { error: true, text: "Reset is pending. Please wait before sending another turn." };
+    const generation = requestGeneration.current;
+    const sendId = ++activeSend.current;
+    setComposerBusy(true);
+    try {
+      const useBrain = info.mode !== "real" && cfg.brain === "langgraph" && brainAvailable;
+      const r = info.mode === "real" ? await chatTurn({ message: text, history: mapChatHistory(history) }).catch(() => ({ ok: false, body: {} }))
+        : useBrain ? await assistantBrainTurn(text).catch(() => ({ ok: false, body: {} })) : await assistantTurn(text).catch(() => ({ ok: false, body: {} }));
+      if (generation !== requestGeneration.current) return null; // pinned panel then finishes busy; no state is appended
+      const out = normalizeChatResult(r.body ?? {});
+      const fail = r.ok ? null : r.body?.message || r.body?.detail || "The assistant could not answer. Is the server running?";
+      const returnedBrain = r.body?.brain ?? r.body?.reply?.brain ?? out.run?.brain;
+      const brain = returnedBrain === "langgraph" ? "langgraph" : returnedBrain === "scripted" ? "scripted" : null;
+      if (r.ok && out.run) setResults((all) => generation === requestGeneration.current ? [...all, { run: out.run, head: out.head, brain }] : all);
+      return { text: fail || out.text, error: Boolean(fail), run: out.run ? { ok: out.run.decision === "PERMIT", headline: out.run.decision, detail: out.run.reason } : null };
+    } finally {
+      if (activeSend.current === sendId) setComposerBusy(false);
+    }
+  }, [info.mode, cfg.brain, brainAvailable, resetting]);
+  useEffect(() => {
+    // The pinned ChatPanel has no focusable descendant until its form is reached. A native
+    // focus proxy keeps the transcript and its scroll container in the normal Tab order.
+    const log = document.querySelector('[data-testid="chat-log"]');
+    if (!log || log.querySelector('[data-testid="chat-scroll-proxy"]')) return;
+    const proxy = document.createElement("button");
+    proxy.type = "button";
+    proxy.dataset.testid = "chat-scroll-proxy";
+    proxy.className = "sr-only chat-scroll-proxy";
+    proxy.textContent = "Scroll chat transcript";
+    proxy.setAttribute("aria-label", "Scroll chat transcript");
+    proxy.addEventListener("focus", () => log.scrollIntoView({ block: "nearest" }));
+    log.append(proxy);
+    return () => proxy.remove();
+  }, [info.mode]);
+  const status = run ? (run.decision === "OBLIGATION" ? "held" : "done") : "ready";
+  return (
+    <div className="dashboard-page" data-testid="dashboard-page">
+      <div key={`${info.mode}-${resetSignal}`} inert={resetting ? "" : undefined} aria-busy={resetting || undefined} data-testid="dashboard-session">
       <h1>Customer dashboard</h1>
       <p className="muted" data-testid="dash-brand">Ask the {story?.cast?.castBrand ?? "airline"} agent, watch each authorization step, and see the evidence behind every answer — one step at a time.</p>
-      <StepTiles active={active} idPrefix="dash" />
-      <div className="dash-qc-row">
-        <button type="button" className="dash-qc-btn" onClick={() => setQcOpen(true)} ref={qcOpenerRef} data-testid="qc-open">Demo controls</button>
+      <StepTiles active={run ? "evidence" : "signin"} idPrefix="dash" />
+      <div className="dash-qc-row"><button type="button" className="dash-qc-btn" onClick={() => setQcOpen(true)} ref={qcOpenerRef} data-testid="qc-open">Demo controls</button></div>
+      <div className="dash-agent-evidence" data-testid="agent-run-rows">
+      <section id="dash-signin" aria-label="Sign in and ask" data-testid="assistant-section">
+        <AgentColumn agent={{ initials: "AG", name: `${story?.cast?.castBrand ?? "Airline"} agent`, actingFor: "demoUser" }} status={status} now={nowOf(live)} turns={[]} folded={false} starter={<DashboardChat key={`${info.mode}-${resetSignal}`} info={info} meta={meta} requestedUc={consumedUc === requestedUc ? null : requestedUc} resetting={resetting} promptDraft={promptDraft} busy={promptDisabled} onPick={(prompt) => setPromptDraft((current) => ({ prompt, request: current.request + 1 }))} onSend={send} onUcConsumed={setConsumedUc} session={resetSignal} />} />
+      </section>
+      <section className="dash-evidence-row" aria-label="Run evidence" data-testid="evidence-row">
+        <EvidenceColumn hops={hops} shown={live.shown} started={live.revealed > 0} working={live.playing} JsonView={Json} decision={run ? { outcome: run.decision, text: run.reason } : null} verdictBy="PingOne Authorize" view={view} onView={setView} views={["sequence", "reel", "topology", "tokens"]} starterCast={[]} runKey={results.length} onReplay={onReplay} saveTurns={[]} tokenKinds={["token-exchange", "sign-in", "actor-token"]} holds="terminal">
+          <div id="dash-plan"><PlanSection run={run} brainUsed={brainUsed} /></div>
+          <RunObs head={lastAnswer ? headOf(lastAnswer) : null} />
+          <RealExchangePanel realAvailable={info.realAvailable} />
+        </EvidenceColumn>
+      </section>
       </div>
-      <AssistantSection transcript={transcript} run={run} onSend={send} onChip={onChip} busy={busy} fail={fail} />
-      <RunObs head={lastAnswer ? headOf(lastAnswer) : null} loading={busy} />
-      <PlanSection run={run} brainUsed={brainUsed} />
-      <RealExchangePanel realAvailable={realAvailable} />
-      <EvidenceSection run={run} cfg={cfg} />
-      <ProductsSection run={run} />
-      <TalkTrackSection run={run} />
-      <p className="muted">Run a real use case from <a href="#/use-cases">Use Cases</a> to fill these sections — including resolving an obligation (consent, MFA, CIBA) with its receipt.</p>
-      <QuickConfigDialog isOpen={qcOpen} onClose={closeQc} config={cfg} onChange={onCfg} brainAvailable={brainAvailable} />
+      <div id="dash-evidence"><EvidenceSection run={run} cfg={cfg} /></div>
+      <div id="dash-products"><ProductsSection run={run} /></div>
+      <div id="dash-talk"><TalkTrackSection run={run} /></div>
+      <p className="muted">Run a real use case from <a href="#/use-cases">Use Cases</a> to resolve an obligation (consent, MFA, CIBA) with its receipt. Product roles are illustrative Mock cast; <b>PingOne versus PingFederate as the IdP is not a sign-in configuration decision made by this lab.</b></p>
+      </div>
+      {resetting && <p role="status" data-testid="reset-pending">Reset pending. Sending and new dashboard changes are disabled.</p>}
+      <QuickConfigDialog isOpen={qcOpen} onClose={closeQc} config={cfg} onChange={(key, value) => setCfg((c) => ({ ...c, [key]: value }))} brainAvailable={brainAvailable} disabled={resetting} />
     </div>
   );
 }

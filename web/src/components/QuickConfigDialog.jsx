@@ -74,8 +74,8 @@ function Check({ label, checked, onChange, testId }) {
   );
 }
 
-export default function QuickConfigDialog({ isOpen, onClose, config, onChange, brainAvailable = false }) {
-  const set = (key, ok, value) => { if (ok(value)) { writePref(PREF[key], value); onChange(key, value); } };
+export default function QuickConfigDialog({ isOpen, onClose, config, onChange, brainAvailable = false, disabled = false }) {
+  const set = (key, ok, value) => { if (!disabled && ok(value)) { writePref(PREF[key], value); onChange(key, value); } };
 
   // Focus returns to the opener on close: FloatingDialog restores focus itself when given
   // a closeLabel button, so nothing extra is needed here — but Esc must always close.
@@ -98,7 +98,8 @@ export default function QuickConfigDialog({ isOpen, onClose, config, onChange, b
       defaultHeight={560}
       noBackdrop
     >
-      <div className="qc" data-testid="quick-config-body">
+      <div className="qc" data-testid="quick-config-body" inert={disabled ? "" : undefined}>
+        {disabled && <p role="status">Reset is pending. Demo controls are unchanged; try again when Reset finishes.</p>}
         <SegGroup
           label={`Brain${brainAvailable ? "" : " (LangGraph needs AIDEMO_BRAIN_URL: the Scripted brain stays)"}`}
           testId="qc-brain"

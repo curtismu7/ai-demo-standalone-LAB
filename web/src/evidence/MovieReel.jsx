@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import CallLine from "./CallLine";
 import { actorOf, laneVar, readPref, stepKey, txt, verdictWord, withSkipped, writePref } from "./lanes";
 import "./evidence.css";
 
@@ -77,14 +78,16 @@ export default function MovieReel({ hops = [], selected = null, onSelect }) {
             <li key={h.n}>
               <button type="button" className="rl-f" ref={(el) => { frames.current[h.n] = el; }} style={{ "--lane": laneVar(h.to) }}
                 data-verdict={h.verdict || "ok"} aria-current={on ? "step" : undefined} tabIndex={h.n === tabN ? 0 : -1}
-                aria-label={`Step ${h.n}, ${txt(h.title)}, ${lane.label}, ${verdictWord(h.verdict)}`} title={txt(h.narrative || h.title)}
+                title={txt(h.narrative || h.title)}
                 data-testid={`frame-${h.n}`} onClick={() => onSelect?.(h.n)} onKeyDown={(e) => onKey(e, h.n)}>
                 <span className="rl-f__n">{h.n}</span>
                 <span className="rl-f__l">{lane.label}</span>
                 <b className="rl-f__t">{txt(h.title)}</b>
+                {h.narrative && <span className="rl-f__narrative">{txt(h.narrative)}</span>}
                 {density === "detailed" && h.fact && <span className="rl-f__fact">{txt(h.fact)}</span>}
                 <span className="rl-f__st">{verdictWord(h.verdict)}</span>
               </button>
+              <div className="rl-f__call"><CallLine hop={h} hops={hops} compact testId={`reel-call-${h.n}`} /></div>
             </li>
           );
         })}

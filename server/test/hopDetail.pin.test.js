@@ -1,6 +1,5 @@
-// The vendored shared/hop-detail copy is the original plus only the edits server/src/vendor/hop-detail.sha256 describes
-// (re-vendor from AI-DEMO-Standalone, never edit): the catalog byte for byte, hopDetail.mjs under one header line, and the test file
-// under one header line with its two import paths adjusted. Each pin is the hash of the shared original.
+// Exact shared/hop-detail bytes; the old server/src/vendor fork is gone. The canonical test is
+// relocated to server/test, with exactly its implementation/catalog/lanes/README paths adjusted.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,38 +8,30 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const vendor = path.join(here, '..', 'src', 'vendor');
-const sha = (buf) => createHash('sha256').update(buf).digest('hex');
-const withoutHeader = (text) => text.slice(text.indexOf('\n') + 1);
+const vendor = path.join(here, '..', 'src', 'hop-detail');
+const sha = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-const pinText = fs.readFileSync(path.join(vendor, 'hop-detail.sha256'), 'utf8');
-const pinCommit = pinText.split('\n')[0].match(/^# vendored from curtismu7\/AI-DEMO-Standalone shared\/hop-detail at ([0-9a-f]{7,40}) \(main\)/)?.[1];
-const pins = Object.fromEntries(pinText.split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split(/\s+/).reverse()));
+// This derives from the pinned original bytes above, not from the relocated working file.
+const canonicalTest = fs.readFileSync(path.join(vendor, 'hopDetail.test.mjs'), 'utf8');
+const relocatedTest = canonicalTest
+  .replace("from './hopDetail.mjs'", "from '../src/hop-detail/hopDetail.mjs'")
+  .replace("path.join(here, 'hop-catalog.json')", "path.join(here, '..', 'src', 'hop-detail', 'hop-catalog.json')")
+  .replace("path.join(here, '..', 'evidence', 'lanes.js')", "path.join(here, '..', '..', 'web', 'src', 'evidence', 'lanes.js')")
+  .replace("path.join(here, 'README.md')", "path.join(here, '..', 'src', 'hop-detail', 'README.md')");
 
-test('the pin file names the parent commit and exactly the three shared originals', () => {
-  assert.ok(pinCommit, 'first line names the AI-DEMO-Standalone commit');
-  assert.deepEqual(Object.keys(pins).sort(), ['hop-catalog.json', 'hopDetail.mjs', 'hopDetail.test.mjs']);
-  assert.deepEqual(fs.readdirSync(vendor).sort(), ['hop-catalog.json', 'hop-detail.sha256', 'hopDetail.mjs']);
+test('hop-detail implementation, catalog and canonical test match their immutable snapshot hashes', () => {
+  const pins = {
+    'hop-catalog.json': 'e571d0a26994d84a7f05e49bf35036014d4d254933fed0409af220f0014d24a1',
+    'hopDetail.mjs': '2d4f72c6a66dfa80f830d38e0c4a8353d08b275492b951316253bfe5a5e5acca',
+    'hopDetail.test.mjs': '5d709f7bb4cca73cdbf0f10741e180906f6cdadd50b807e71395898e9a3f2dd8',
+  };
+  for (const [file, expected] of Object.entries(pins)) assert.equal(sha(path.join(vendor, file)), expected, file);
+  assert.equal(fs.readFileSync(path.join(here, 'hopDetail.test.mjs'), 'utf8'), relocatedTest, 'relocated canonical test; only four paths adjusted');
 });
 
-test('hop-catalog.json is byte for byte the shared original', () => {
-  assert.equal(sha(fs.readFileSync(path.join(vendor, 'hop-catalog.json'))), pins['hop-catalog.json']);
-});
-
-test('hopDetail.mjs is the shared original under one header line that names the same commit', () => {
-  const text = fs.readFileSync(path.join(vendor, 'hopDetail.mjs'), 'utf8');
-  assert.equal(text.split('\n')[0], `// Vendored from AI-DEMO-Standalone shared/hop-detail/hopDetail.mjs @ ${pinCommit}. Edit the shared copy first, then re-copy.`);
-  assert.equal(sha(withoutHeader(text)), pins['hopDetail.mjs']);
-});
-
-test('server/test/hopDetail.test.js is the shared test under one header line, with only its two import paths adjusted', () => {
-  const text = fs.readFileSync(path.join(here, 'hopDetail.test.js'), 'utf8');
-  assert.equal(text.split('\n')[0], `// Vendored from AI-DEMO-Standalone shared/hop-detail/hopDetail.test.mjs @ ${pinCommit} (paths adjusted).`);
-  const adjusted = [["from '../src/vendor/hopDetail.mjs'", "from './hopDetail.mjs'"], ["path.join(here, '../src/vendor/hop-catalog.json')", "path.join(here, 'hop-catalog.json')"]];
-  let original = withoutHeader(text);
-  for (const [now, was] of adjusted) {
-    assert.equal(original.split(now).length - 1, 1, `${now} appears once`);
-    original = original.replace(now, was);
-  }
-  assert.equal(sha(original), pins['hopDetail.test.mjs']);
+test('the suite has one hop-detail test and no duplicate implementation', async () => {
+  assert.equal(fs.existsSync(path.join(here, 'hopDetail.test.js')), false);
+  assert.equal(fs.existsSync(path.join(here, '..', 'src', 'vendor')), false);
+  const source = await import('../src/hops.js');
+  assert.equal(typeof source.buildDemoHops, 'function');
 });

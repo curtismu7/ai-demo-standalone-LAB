@@ -46,6 +46,14 @@ export const resetWorkspace = () => workspaceFetch("/api/reset", { method: "POST
 
 // POST /api/assistant/turn: the one-page dashboard's assistant. Returns
 // { handling, reply: { text, by, outcome, ucId?, tool? }, run?, hops?, ucId?, lab? }.
+// Shared conversational chat: Mock uses the same assistant scenario executor; Real uses the optional model.
+export async function chatTurn(payload) {
+  const r = await workspaceFetch("/api/chat", { method: "POST", body: JSON.stringify(payload) });
+  let body = {}; try { body = await r.json(); } catch { /* not JSON */ }
+  return { ok: r.ok, status: r.status, body };
+}
+export const chatMeta = () => getJson("/api/chat/meta");
+
 export async function assistantTurn(message) {
   const r = await workspaceFetch("/api/assistant/turn", { method: "POST", body: JSON.stringify({ message }) });
   let body = {};

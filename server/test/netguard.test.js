@@ -4,7 +4,35 @@ import net from 'node:net';
 import http from 'node:http';
 import dns from 'node:dns';
 import dgram from 'node:dgram';
-import { installNetguard, netguardSelfTest } from '../src/netguard.js';
+import { installNetguard, netguardSelfTest, withAgentPermit } from '../src/netguard.js';
+
+test('the model origin has a temporary Real-only permit; Mock and other origins stay refused', async () => {
+  const g = installNetguard();
+  const realLookup = dns.lookup;
+  const probe = (host, cb) => { if (host === 'api.anthropic.com') cb?.(new Error('probe only; no DNS request sent')); };
+  try {
+    await assert.rejects(withAgentPermit(async () => {}, { MODE: 'mock', AIDEMOLAB_ANTHROPIC_API_KEY: 'not-used' }), /only during/);
+    await assert.rejects(fetch('https://api.anthropic.com/', { signal: AbortSignal.timeout(500) }), /network blocked/);
+    dns.lookup = probe;
+    let releaseConcurrent;
+    const concurrent = (async () => {
+      await new Promise((resolve) => { releaseConcurrent = resolve; });
+      return fetch('https://api.anthropic.com/', { signal: AbortSignal.timeout(500) });
+    })();
+    await withAgentPermit(async () => {
+      // The guard delegates this host to the probe, never to a real DNS lookup.
+      assert.equal(dns.lookup('api.anthropic.com', () => {}), undefined);
+      assert.equal(g.attempts.some((a) => a === 'dns:api.anthropic.com'), false);
+      await assert.rejects(fetch('https://example.invalid/', { signal: AbortSignal.timeout(500) }), /network blocked/);
+      // An overlapping request created outside the model turn cannot inherit its permit.
+      releaseConcurrent();
+      await assert.rejects(concurrent, /network blocked/);
+    }, { MODE: 'real', AIDEMOLAB_REAL_URL: 'https://example.invalid/token', AIDEMOLAB_REAL_CLIENT_ID: 'test', AIDEMOLAB_REAL_CLIENT_SECRET: 'test', AIDEMOLAB_ANTHROPIC_API_KEY: 'test-only' });
+    await assert.rejects(fetch('https://api.anthropic.com/', { signal: AbortSignal.timeout(500) }), /network blocked/);
+    assert.ok(g.attempts.includes('fetch:api.anthropic.com'), 'the model origin is blocked outside the turn');
+    g.attempts.length = 0;
+  } finally { dns.lookup = realLookup; g.restore(); }
+});
 
 test('self-test: every route out is refused and recorded, none reaches the network', async () => {
   const r = await netguardSelfTest();

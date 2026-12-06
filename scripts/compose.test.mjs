@@ -54,6 +54,19 @@ test('the container is locked down: read-only fs, no capabilities, no new privil
 });
 
 // P2b: the brain sidecar is OFF by default and gives the sidecar nothing it could exfiltrate with.
+test('optional shared-chat settings are empty and reach the lab, never the isolated sidecar', () => {
+  const compose = here('docker-compose.yml');
+  const [lab, brain] = compose.split('  brain:');
+  for (const key of ['AIDEMOLAB_ANTHROPIC_API_KEY', 'AIDEMOLAB_AGENT_MODEL']) {
+    assert.match(lab, new RegExp(`${key}:\\s*\\$\\{${key}:-\\}`), `${key} is an opt-in lab environment forwarding`);
+    assert.doesNotMatch(brain, new RegExp(key), `${key} is not exposed to the LangGraph sidecar`);
+    assert.match(here('.env.example'), new RegExp(`^${key}=$`, 'm'));
+  }
+  assert.doesNotMatch(lab.split('    read_only:')[0], /env_file:/, 'secrets are interpolated specifically, never bulk file-mounted');
+  assert.match(here('Dockerfile'), /FROM node:26-alpine/, 'the existing Node 26 runtime is retained');
+});
+
+// P2b: the brain sidecar is OFF by default and gives the sidecar nothing it could exfiltrate with.
 test('the brain sidecar is profile-gated, publishes no port, and sets no env_file', () => {
   const compose = here('docker-compose.yml');
   const brain = /  brain:\n(?:    .*\n)*/.exec(compose)?.[0] ?? '';

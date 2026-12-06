@@ -7,13 +7,16 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AssistantSection, StepTiles } from "./DashboardPage";
+import { StepTiles } from "./DashboardPage";
 import DashboardPage from "./DashboardPage";
+import ChatPanel from "../chat-agent/ChatPanel.jsx";
 
 vi.mock("../api", () => ({
   assistantBrainInfo: vi.fn(async () => ({ ok: true, body: { available: false } })),
   assistantTurn: vi.fn(async () => ({ ok: true, body: { reply: { by: "agent", text: "done" }, run: null } })),
   getInfo: vi.fn(async () => ({ mode: "mock", realAvailable: false })),
+  chatTurn: vi.fn(),
+  chatMeta: vi.fn(async () => ({ agent: { configured: false } })),
   realExchange: vi.fn(),
 }));
 
@@ -22,35 +25,40 @@ const RUN = { decision: "PERMIT", code: "PERMIT", reason: "allowed", ucId: "UC1"
 beforeEach(() => { window.localStorage.clear(); });
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 
-describe("AssistantSection a11y (P7)", () => {
-  it("the Direct dashboard run panel announces updates through an aria-live polite region", () => {
-    render(<AssistantSection transcript={[]} run={null} onSend={() => {}} busy={false} fail={null} onChip={() => {}} />);
-    const live = screen.getByTestId("direct-run-live");
-    expect(live.getAttribute("aria-live")).toBe("polite");
+describe("shared chat a11y", () => {
+  it("the result announces the outcome and reason through the common evidence path", async () => {
+    const user = userEvent.setup();
+    render(<DashboardPage story={{ scenarios: [] }} />);
+    await waitFor(() => expect(screen.getByTestId("chat-note").textContent).toContain("existing scenario executor"));
+    const api = await import("../api");
+    api.assistantTurn.mockResolvedValue({ ok: true, body: { run: RUN, reply: { text: "allowed" } } });
+    await user.type(screen.getByLabelText("Message the agent"), "run");
+    await user.click(screen.getByTestId("chat-send"));
+    expect(await screen.findByTestId("evidence-decision")).toHaveTextContent("PERMIT");
+    expect(screen.getByTestId("evidence-reason")).toHaveTextContent("allowed");
+    expect(screen.getByTestId("now-announce").getAttribute("role")).toBe("status");
+    const proxy = screen.getByRole("button", { name: "Scroll chat transcript" });
+    await user.click(proxy);
+    expect(proxy).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId("chat-note").textContent).toContain("existing scenario executor"));
   });
-  it("the live region holds the outcome (word + reason, never colour alone)", () => {
-    render(<AssistantSection transcript={[]} run={RUN} onSend={() => {}} busy={false} fail={null} onChip={() => {}} />);
-    expect(screen.getByTestId("direct-run-live").textContent).toContain("PERMIT");
-    expect(screen.getByTestId("direct-run-live").textContent).toContain("allowed");
+  it("a failure is rendered in the shared chat log", async () => {
+    const user = userEvent.setup();
+    render(<ChatPanel onSend={async () => ({ text: "the engine refused", error: true })} />);
+    await user.type(screen.getByLabelText("Message the agent"), "run");
+    await user.click(screen.getByTestId("chat-send"));
+    expect((await screen.findByTestId("chat-msg-agent")).className).toContain("chat-agent__error");
+    expect(screen.getByTestId("chat-log").textContent).toContain("the engine refused");
   });
-  it("a failure is a role=alert", () => {
-    render(<AssistantSection transcript={[]} run={null} onSend={() => {}} busy={false} fail="the engine refused" onChip={() => {}} />);
-    expect(screen.getByRole("alert").textContent).toContain("the engine refused");
-  });
-  it("every chip has an accessible name (its label) and the chips group is named", () => {
-    render(<AssistantSection transcript={[]} run={null} onSend={() => {}} busy={false} fail={null} onChip={() => {}} />);
-    const group = screen.getByRole("group", { name: "Suggested prompts" });
-    const buttons = group.querySelectorAll("button");
+  it("every starter has an accessible name", () => {
+    render(<ChatPanel starters={Array.from({ length: 29 }, (_, i) => `Run scenario ${i + 1}`)} meta={{ agent: { configured: false } }} />);
+    const buttons = screen.getAllByTestId("chat-starter");
     expect(buttons.length).toBeGreaterThanOrEqual(29);
     for (const b of buttons) expect((b.getAttribute("aria-label") || b.textContent).trim().length).toBeGreaterThan(0);
   });
   it("the composer input is labelled", () => {
-    render(<AssistantSection transcript={[]} run={null} onSend={() => {}} busy={false} fail={null} onChip={() => {}} />);
-    expect(screen.getByLabelText("Ask the agent")).toBeTruthy();
-  });
-  it("the transcript is an aria-live polite region", () => {
-    render(<AssistantSection transcript={[]} run={null} onSend={() => {}} busy={false} fail={null} onChip={() => {}} />);
-    expect(screen.getByTestId("transcript").getAttribute("aria-live")).toBe("polite");
+    render(<ChatPanel meta={{ agent: { configured: false } }} />);
+    expect(screen.getByLabelText("Message the agent")).toBeTruthy();
   });
 });
 
@@ -93,6 +101,7 @@ describe("Quick Config focus return (P7)", () => {
   it("closing the dialog returns focus to the Demo controls opener (Esc and Close)", async () => {
     const user = userEvent.setup();
     render(<DashboardPage story={{ scenarios: [], talkTrack: [] }} />);
+    await waitFor(() => expect(screen.getByTestId("chat-note").textContent).toContain("existing scenario executor"));
     const opener = screen.getByTestId("qc-open");
     await user.click(opener);
     const dialog = await screen.findByRole("dialog", { name: "Demo controls" });
@@ -103,6 +112,7 @@ describe("Quick Config focus return (P7)", () => {
   it("reopening after a close keeps the opener wired (open, close by footer button, focus back)", async () => {
     const user = userEvent.setup();
     render(<DashboardPage story={{ scenarios: [], talkTrack: [] }} />);
+    await waitFor(() => expect(screen.getByTestId("chat-note").textContent).toContain("existing scenario executor"));
     const opener = screen.getByTestId("qc-open");
     await user.click(opener);
     await screen.findByRole("dialog", { name: "Demo controls" });

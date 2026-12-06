@@ -2,12 +2,16 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./tokens.css";
-import "./styles/standalone-ui.css";
-import "./top-menu/top-menu.css";
 import "./shell.css";
 import "./components/JsonPane.css";
 import "./components/VerifyMark.css";
 import "./app.css";
+import "./styles/standalone-ui.css";
+import "./top-menu/top-menu.css";
+import "./agent-run/agent-run.css";
+import "./agent-run/ping-spinner.css";
+import "./chat-agent/chat-agent.css";
+import "./final-ui.css";
 
 // Mirror the OS colour scheme into data-theme (tokens.css keys dark mode on it), and follow changes live.
 // "auto" in the picker removes data-theme so this mirror shows through.

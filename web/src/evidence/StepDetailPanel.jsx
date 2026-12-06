@@ -1,7 +1,9 @@
 import { useState } from "react";
+import CallLine from "./CallLine";
+import { callOf, recordedDetail } from "./calls";
 import { Tag } from "./Tag";
 import { actorOf, readPref, STAGE_STATE, txt, verdictState, verdictWord, withSkipped, writePref } from "./lanes";
-import { DecodedTokens } from "../components/JsonPane.jsx";
+import { Json, DecodedTokens } from "../components/JsonPane.jsx";
 import "./evidence.css";
 
 // One hop's full detail, ported from AI-DEMO2's StepDetailPanel and ordered claim before evidence: what happened, the
@@ -12,23 +14,13 @@ const ZOOM_KEY = "cal.ev.sdp.zoom";
 const Z_MIN = 80, Z_MAX = 160, Z_STEP = 10, Z_DEFAULT = 120;
 const NOISE = new Set(["iat", "nbf", "exp", "jti"]);
 
-function requestText(r) {
-  if (!r || typeof r !== "object") return r ? String(r) : "";
-  const lines = [];
-  if (r.method || r.url) lines.push(`${r.method || ""} ${r.url || ""}`.trim());
-  for (const [k, v] of Object.entries(r.headers || {})) lines.push(`${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
-  if (r.body !== undefined) lines.push("", typeof r.body === "string" ? r.body : JSON.stringify(r.body, null, 2));
-  return lines.join("\n");
-}
-function responseText(r) {
-  if (!r || typeof r !== "object") return r ? String(r) : "";
-  const lines = [];
-  if (r.status != null) lines.push(`HTTP ${r.status}`);
-  for (const [k, v] of Object.entries(r.headers || {})) lines.push(`${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`);
-  if (r.body !== undefined) lines.push("", typeof r.body === "string" ? r.body : JSON.stringify(r.body, null, 2));
-  return lines.join("\n");
-}
-const cell = (v) => (v === undefined ? null : typeof v === "object" ? JSON.stringify(v) : String(v));
+// What matters in a hop's request and response besides the defaults: the tool called, its arguments (the amount sits inside them) and the HTTP status.
+const HOP_HOT = ["tool", "arguments", "status"];
+// A hop that did not run records {}: nothing to show. Anything else goes through the shared JSON pane.
+const recorded = (r) => (r && typeof r === "object" ? Object.keys(r).length > 0 : Boolean(r));
+const isObj = (v) => v !== null && typeof v === "object";
+// A claim value in the diff: an object or array goes through the JSON pane (no toggle of its own: the page's Form | JSON choice applies), anything else is text.
+const shown = (v, label) => (v === undefined ? <span className="ev-muted">none</span> : isObj(v) ? <Json value={v} label={label} toggle={false} /> : txt(v === null ? "null" : String(v)));
 const decisionState = (o) => (/^permit/i.test(o) ? "ok" : /^deny/i.test(o) ? "bad" : "warn");
 
 function ClaimDiff({ diff }) {
@@ -43,12 +35,11 @@ function ClaimDiff({ diff }) {
         <tbody>
           {keys.map((k) => {
             const c = changed.has(k);
-            const b = cell(before[k]), a = cell(after[k]);
             return (
               <tr key={k} data-changed={c ? "true" : undefined}>
                 <td className="ev-mono">{txt(k)}{c && <span className="sdp__chg"> changed</span>}</td>
-                <td className="ev-mono">{b == null ? <span className="ev-muted">none</span> : txt(b)}</td>
-                <td className="ev-mono">{a == null ? <span className="ev-muted">none</span> : txt(a)}</td>
+                <td className="ev-mono">{shown(before[k], `${k} before`)}</td>
+                <td className="ev-mono">{shown(after[k], `${k} after`)}</td>
               </tr>
             );
           })}
@@ -80,7 +71,7 @@ function RfcColumn({ spec }) {
   );
 }
 
-export default function StepDetailPanel({ hops = [], selected = null, onSelect, onClose }) {
+export default function StepDetailPanel({ hops = [], selected = null, onSelect, onClose, hot = HOP_HOT, JsonView = Json, onFullScreen, fullScreen = false, fullScreenRef }) {
   const [rfc, setRfc] = useState(() => readPref(RFC_KEY, (v) => v === "1" || v === "0", "1") === "1");
   const [zoom, setZoom] = useState(() => Number(readPref(ZOOM_KEY, (v) => { const n = Number(v); return n >= Z_MIN && n <= Z_MAX; }, Z_DEFAULT)));
   const toggleRfc = () => setRfc((on) => { writePref(RFC_KEY, on ? "0" : "1"); return !on; });
@@ -98,7 +89,6 @@ export default function StepDetailPanel({ hops = [], selected = null, onSelect, 
   const kv = Array.isArray(h.kv) ? h.kv : [];
   const diff = h.claimDiff && (h.claimDiff.before || h.claimDiff.after) ? h.claimDiff : null;
   const changed = Boolean(diff) || kv.length > 0;
-  const req = requestText(h.request), res = responseText(h.response);
   const d = h.decision;
 
   return (
@@ -121,9 +111,11 @@ export default function StepDetailPanel({ hops = [], selected = null, onSelect, 
         <button type="button" aria-pressed={rfc} onClick={toggleRfc} data-testid="rfc-toggle">RFC info</button>
         <button type="button" aria-label="Previous step" disabled={!prev} onClick={() => prev && onSelect?.(prev.n)}>‹ Prev</button>
         <button type="button" aria-label="Next step" disabled={!next} onClick={() => next && onSelect?.(next.n)}>Next ›</button>
+        {onFullScreen && <button ref={fullScreenRef} type="button" data-testid="detail-fullscreen" aria-label={fullScreen ? "Exit full screen details" : "Full screen details"} onClick={onFullScreen}>{fullScreen ? "Exit full screen" : "Full screen"}</button>}
         {onClose && <button type="button" aria-label="Close step detail" onClick={onClose}>×</button>}
       </div>
 
+      <CallLine hop={h} hops={hops} testId="step-call" />
       <div className="sdp__cols" data-rfc={rfc ? "on" : "off"}>
         <div className="sdp__col">
           <h4>What happened</h4>
@@ -164,10 +156,10 @@ export default function StepDetailPanel({ hops = [], selected = null, onSelect, 
 
         <div className="sdp__col">
           <h4>Request</h4>
-          {req ? <pre className="ev-pre" tabIndex={0} aria-label={`Step ${h.n} request`}>{txt(req)}</pre> : <p className="ev-muted">No request recorded.</p>}
+          {recorded(h.request) ? <JsonView value={recordedDetail(h.request)} label={`Step ${h.n} request`} hot={hot} /> : callOf(h, hops).answer ? <JsonView value={recordedDetail(callOf(h, hops).hop.request)} label={`Step ${h.n} answered request`} hot={hot} /> : <p className="ev-muted">{h.request && typeof h.request === "object" && !Array.isArray(h.request) && !Object.keys(h.request).length ? "No recorded request." : "No request recorded."}</p>}
           <h4>Response</h4>
-          {res ? <pre className="ev-pre" tabIndex={0} aria-label={`Step ${h.n} response`}>{txt(res)}</pre> : <p className="ev-muted">No response recorded.</p>}
-          <DecodedTokens value={[h.request, h.response]} label={`Step ${h.n}`} />
+          {recorded(h.response) ? <JsonView value={recordedDetail(h.response)} label={`Step ${h.n} response`} hot={hot} decode={false} /> : <p className="ev-muted">No response recorded.</p>}
+          <DecodedTokens value={recordedDetail([h.request, h.response])} label={`Step ${h.n}`} />
           {h.traceparent && <p className="ev-muted">traceparent <span className="ev-mono">{txt(h.traceparent)}</span></p>}
         </div>
 

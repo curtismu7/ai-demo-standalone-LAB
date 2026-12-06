@@ -4,10 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withServer } from './helpers.js';
-import { validateHop } from '../src/vendor/hopDetail.mjs';
+import { validateHop } from '../src/hop-detail/hopDetail.mjs';
 import fs from 'node:fs';
 
-const catalog = JSON.parse(fs.readFileSync(new URL('../src/vendor/hop-catalog.json', import.meta.url), 'utf8'));
+const catalog = JSON.parse(fs.readFileSync(new URL('../src/hop-detail/hop-catalog.json', import.meta.url), 'utf8'));
 const post = (url, p, body, ws) => fetch(`${url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url, 'x-workspace': ws }, body: JSON.stringify(body) });
 
 test('assistant turn: the run carries demoHops and tokens, top level and on the run', async () => {

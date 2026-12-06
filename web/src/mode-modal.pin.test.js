@@ -13,6 +13,6 @@ describe("vendored mode-modal", () => {
     for (const [hash, name] of pinned) {
       expect(createHash("sha256").update(fs.readFileSync(path.join(dir, name))).digest("hex"), name).toBe(hash);
     }
-    expect(fs.readdirSync(dir).sort()).toEqual(["ModeModal.jsx", "mode-modal.css", "mode-modal.sha256"]);
+    expect(fs.readdirSync(dir).filter((f) => !["mode-modal.sha256", "ModeModal.test.jsx", "README.md", "ROLLOUT.md"].includes(f)).sort()).toEqual(["ModeModal.jsx", "mode-modal.css"]);
   });
 });

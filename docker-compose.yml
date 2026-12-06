@@ -17,6 +17,8 @@ services:
       # Durable workspace stores + a stable workspace-signing key (set in .env to survive restarts).
       AIDEMOLAB_STATE_DIR: /state
       AIDEMOLAB_SERVER_KEY: ${AIDEMOLAB_SERVER_KEY:-}
+      AIDEMOLAB_ANTHROPIC_API_KEY: ${AIDEMOLAB_ANTHROPIC_API_KEY:-}
+      AIDEMOLAB_AGENT_MODEL: ${AIDEMOLAB_AGENT_MODEL:-}
       # Owner-run pass-throughs (empty by default; the values live in .env beside this file and are
       # NEVER baked into the image): P10 Real sign-in and the Real token exchange. compose auto-loads
       # .env for interpolation, so these reach the container only when the .env actually sets them.
