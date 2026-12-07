@@ -2,6 +2,7 @@
 // Tokens are {{castBrand}}, {{castAgentId}}, {{castClientId}}, {{castHost}}. A test fails on any token the cast does not define.
 import fs from 'node:fs';
 import { scanHosts } from './safety.js';
+import { AIRLINE } from './brand/airlineBrand.js';
 
 const TOKEN = /\{\{(\w+)\}\}/g;
 const MAX_CAST = 40;
@@ -10,7 +11,7 @@ const ID = /^[a-z0-9-]{1,40}$/;
 // One airline cast (owner decision 2026-11-11: the vertical selector is gone; this lab is the airline demo).
 // The vertical id is `airlines` (fleet decision 2026-11-28); the earlier id `airline` stays as an alias.
 export const VERTICALS = {
-  airlines: { castBrand: 'AirGuard Airlines', castAgentId: 'passenger-chat-agent', castClientId: 'passenger-chat-agent', castHost: 'airguard' },
+  airlines: { castBrand: AIRLINE.name, castAgentId: 'passenger-chat-agent', castClientId: 'passenger-chat-agent', castHost: AIRLINE.host },
 };
 export const VERTICAL_ALIASES = { airline: 'airlines' };
 export const DEFAULT_VERTICAL = 'airlines';

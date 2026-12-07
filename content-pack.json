@@ -84,7 +84,7 @@
   "cards": [
     {
       "id": "try-uc1",
-      "label": "Scenario 1: UC1: consent mints act={agent} — the SkyMiles balance read permits",
+      "label": "Scenario 1: UC1: consent mints act={agent} — the PingAir Miles balance read permits",
       "description": "One consent, one delegated token: sub is the user, act={demo-agent} names the actor. Every action traces to a real human.",
       "group": "try-it",
       "action": {
@@ -240,7 +240,7 @@
     {
       "id": "try-uc33-mortgage",
       "label": "Scenario 12: UC33: My loyalty statement — the proof travels with every tool",
-      "description": "The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday SkyMiles balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows.",
+      "description": "The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday PingAir Miles balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows.",
       "group": "try-it",
       "action": {
         "type": "route",
@@ -541,7 +541,7 @@
   "stories": [
     {
       "id": "S01",
-      "title": "UC1: consent mints act={agent} — the SkyMiles balance read permits",
+      "title": "UC1: consent mints act={agent} — the PingAir Miles balance read permits",
       "say": "One consent, one delegated token: sub is the user, act={demo-agent} names the actor. Every action traces to a real human."
     },
     {
@@ -597,7 +597,7 @@
     {
       "id": "S12",
       "title": "UC33: My loyalty statement — the proof travels with every tool",
-      "say": "The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday SkyMiles balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows."
+      "say": "The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday PingAir Miles balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows."
     },
     {
       "id": "S13",

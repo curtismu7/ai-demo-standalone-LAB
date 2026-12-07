@@ -6,11 +6,12 @@
 // obligation | skip; a skip hop carries NO traceparent and an empty request/response.
 import catalog from './hop-detail/hop-catalog.json' with { type: 'json' };
 import { enrichHop } from './hop-detail/hopDetail.mjs';
+import { AIRLINE } from './brand/airlineBrand.js';
 
-const IDP = 'https://idp.airguard.example';
-const BFF = 'https://bff.airguard.example';
-const GW = 'https://gateway.airguard.example';
-const MCP = 'https://mcp.airguard.example';
+const IDP = `https://idp.${AIRLINE.emailDomain}`;
+const BFF = `https://bff.${AIRLINE.emailDomain}`;
+const GW = `https://gateway.${AIRLINE.emailDomain}`;
+const MCP = `https://mcp.${AIRLINE.emailDomain}`;
 
 // The 10 chain-map steps (the plan's fixed row). `kinds` are the catalog kinds each step
 // can be answered by; the FIRST matching hop decides the step's state.
@@ -141,7 +142,7 @@ export function buildDemoHops({ verdict, user, actor, tool, amount, token, trace
 
   add('authorize-decision', 'gateway', 'authorize', authorizeVerdict,
     'The policy decision point answers on the call (groups, tier, tool, amount)',
-    { method: 'POST', url: 'https://pdp.airguard.example/decision', headers: { 'content-type': 'application/json' }, body: { subject: user, action: tool, context: { act: { sub: actor || null } } } },
+    { method: 'POST', url: `https://pdp.${AIRLINE.emailDomain}/decision`, headers: { 'content-type': 'application/json' }, body: { subject: user, action: tool, context: { act: { sub: actor || null } } } },
     { status: 200, headers: {}, body: { decision } },
     { decision: { outcome: decision, by: 'authorize policy', reasons: [verdict.reason] } });
 

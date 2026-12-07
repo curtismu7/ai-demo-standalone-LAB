@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import AirlinePage from "./AirlinePage.jsx";
+import { AIRLINE } from "../../../server/src/brand/airlineBrand.js";
 
 const FARES = [
   { id: "den-oslo", from: "Denver", to: "Oslo", cents: 41200 },
@@ -16,7 +17,7 @@ function mockFetch() {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ workspace: "w-test", token: "t-test" }) });
     }
     if (String(url).includes("/api/bookings") && (!opts || opts.method === "GET")) {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ schema: "bookings/1", brand: "AirGuard Airlines", ...STATE0 }) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ schema: "bookings/1", brand: AIRLINE.name, ...STATE0 }) });
     }
     return Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({ error: "unknown_fare" }) });
   });
@@ -34,7 +35,7 @@ describe("AirlinePage", () => {
     await waitFor(() => expect(screen.getByTestId("airline-balance")).toBeTruthy());
     expect(screen.getByTestId("airline-balance").textContent).toContain("2,500.00");
     expect(screen.getByTestId("fare-board").children.length).toBe(2);
-    expect(screen.getByTestId("airline-hero").textContent).toContain("AirGuard Airlines — your account");
+    expect(screen.getByTestId("airline-hero").textContent).toContain(`${AIRLINE.name} — your account`);
     expect(screen.getByTestId("itineraries").children.length).toBe(1);
   });
 

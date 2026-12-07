@@ -55,9 +55,9 @@ Stage 2 is shipped. **Wired:** the foundations and controls scenarios, HITL (UC7
 
 ## Direction
 
-The default story is **AirGuard Airlines**, a fictional airline (vertical id `airlines`, host `airguard`; the earlier id `airline` still works as an alias, and an unknown id falls back to it). The default page is the **Customer dashboard**: an airline agent you ask in plain words (SkyMiles balance, refunds, a loyalty statement, airport lounge hours), a token-chain panel and the evidence behind each answer, with this app's 87-use-case catalog and mock PDP behind it. The Airline page is the booking desk (fares, itineraries). The AI-DEMO2 design mocks (`demo_api_ui/design/`) are a read-only visual reference; nothing is imported from AI-DEMO2.
+The default story is **PingAir Airlines**, a fictional airline (vertical id `airlines`, host `pingair`; the earlier id `airline` still works as an alias, and an unknown id falls back to it). The default page is the **Customer dashboard**: an airline agent you ask in plain words (PingAir Miles balance, refunds, a loyalty statement, airport lounge hours), a token-chain panel and the evidence behind each answer, with this app's 87-use-case catalog and mock PDP behind it. The Airline page is the booking desk (fares, itineraries). The AI-DEMO2 design mocks (`demo_api_ui/design/`) are a read-only visual reference; nothing is imported from AI-DEMO2.
 
-One thing is left as it came from the AI-DEMO2 catalog on purpose: the tool and use-case ids (`get_balance`, `create_transfer`, `create_wire_transfer`, `show_mortgage`, `get_branch_hours`, the scopes `accounts:read` and `transfers:write`) and the dollar tier ceilings. The text around them is airline wording (the premium refund payout, the loyalty statement, the SkyMiles balance); the ids are protocol and catalog names and are not renamed.
+One thing is left as it came from the AI-DEMO2 catalog on purpose: the tool and use-case ids (`get_balance`, `create_transfer`, `create_wire_transfer`, `show_mortgage`, `get_branch_hours`, the scopes `accounts:read` and `transfers:write`) and the dollar tier ceilings. The text around them is airline wording (the premium refund payout, the loyalty statement, the PingAir Miles balance); the ids are protocol and catalog names and are not renamed.
 
 ## The eleven live scenarios
 
@@ -75,7 +75,7 @@ One thing is left as it came from the AI-DEMO2 catalog on purpose: the tool and 
 | 10 | UC8 HITL approval (`create_transfer`, $100) | hitl | OBLIGATION `HITL_CONSENT` | Approval tools always pause; an approval is never an MFA |
 | 11 | UC22 CIBA (`move_money`) | hitl | OBLIGATION `CIBA` | An agent has no browser: approval happens out-of-band on the user's device |
 
-The seeded directory has three users: `demoUser` (`privileged`, Standard), `premiumUser` (`privileged`, `premiumTier`, Premium) and `jane` (no groups, Standard). One airline cast (`airlines`, AirGuard Airlines) fills the brand wording; the vertical selector was removed in P1, so `?vertical=` accepts `airlines` and its alias `airline`, and any other value (a saved `finance` or `retail`) falls back to AirGuard Airlines. `customer.config.json` can still override the brand, agent id, client id and host.
+The seeded directory has three users: `demoUser` (`privileged`, Standard), `premiumUser` (`privileged`, `premiumTier`, Premium) and `jane` (no groups, Standard). One airline cast (`airlines`, PingAir Airlines) fills the brand wording from `server/src/brand/airlineBrand.js`; the vertical selector was removed in P1, so `?vertical=` accepts `airlines` and its alias `airline`, and any other value (a saved `finance` or `retail`) falls back to PingAir Airlines. `customer.config.json` can still override the brand, agent id, client id and host. To use the shared PingAir Cast when you have an older customer override, copy `customer.config.example.json` over `customer.config.json`, or delete your `customer.config.json`; then restart the lab mock.
 
 ## Final UI and conversational agent
 
