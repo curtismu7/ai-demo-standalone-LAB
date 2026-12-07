@@ -40,7 +40,7 @@ Reset clears your workspace: directory flips and runs. Mock sends nothing to an 
 
 ## The scenarios
 
-1. **UC1: consent mints act={agent} — the SkyMiles balance read permits.** One consent, one delegated token: sub is the user, act={demo-agent} names the actor. Every action traces to a real human.
+1. **UC1: consent mints act={agent} — the PingAir Miles balance read permits.** One consent, one delegated token: sub is the user, act={demo-agent} names the actor. Every action traces to a real human.
 2. **UC9: not in the required group — denied regardless of scopes.** The policy reads directory groups on EVERY decision. No group, no access — the token’s scopes cannot override it.
 3. **UC9A: flip the directory entry — the very next call moves.** Revoke the privileged group and the SAME call denies — no code change, no cache, no re-login.
 4. **UC21: Standard tier cannot invoke the premium refund payout.** Positive least privilege: premium-only tools are listed in policy, never implied by scopes.
@@ -51,7 +51,7 @@ Reset clears your workspace: directory flips and runs. Mock sends nothing to an 
 9. **UC32: a token aimed at an upstream MCP is refused.** An audience is a destination: a token minted for an upstream MCP server is never accepted downstream.
 10. **UC19: the live agent identity — the exchange succeeds.** This is the registered, live agent app: its credential mints the delegated token and the call proceeds. Retire or rotate that app in the PingOne console and the SAME call dies at the exchange step — one lifecycle action, no per-tool cleanup anywhere.
 11. **UC20: observability — the full trace is reconstructable.** Every hop is logged with the traceId and the act chain: sign-in, exchange, the Authorize decision, the tool dispatch. Who the agent was, who authorized it, what it did, what the policy decided — the full audit trail rebuilds from the evidence panels, no app-layer instrumentation.
-12. **UC33: My loyalty statement — the proof travels with every tool.** The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday SkyMiles balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows.
+12. **UC33: My loyalty statement — the proof travels with every tool.** The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday PingAir Miles balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows.
 13. **UC34: Spot unusual patterns — reasoning rides the same rails.** Free-form reasoning is not a shortcut: the agent decides WHAT to look at (the recent-activity read), but every underlying call still runs the same token-exchange, gateway and Authorize legs as a deterministic chip. Unusual patterns surface through the same governed pipeline.
 14. **UC35: Why was that blocked? — the explanation reads the run.** The agent narrates the REAL events of the run — the act chain, the group gate, the Authorize verdict — not a canned script. The explanation is only as good as the evidence the chain produced, so it cannot drift from what actually fired.
 15. **UC7: MFA step-up — the agent pauses, the human completes MFA.** From $500 up: consent + MFA (the tier ceiling, $2000 Standard and $50000 Premium, still denies first). The agent PAUSES — it cannot self-approve. The receipt (MfaVerified) re-evaluates the SAME call.

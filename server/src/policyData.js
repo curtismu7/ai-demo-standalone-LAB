@@ -4,6 +4,7 @@
 // scenarios (foundations + controls tracks), and the talk track.
 // Text is {{token}} templated (see cast.js). Every host ends in .example. No real credential.
 import catalog from '../data/catalog.json' with { type: 'json' };
+import { AIRLINE } from './brand/airlineBrand.js';
 
 export const CATALOG = catalog;
 
@@ -20,7 +21,7 @@ export const RULE = {
 };
 
 export const TOOLS = [
-  { name: 'get_balance', kind: 'read', lesson: 'SkyMiles account balance read — the standard gated call.' },
+  { name: 'get_balance', kind: 'read', lesson: `${AIRLINE.loyaltyProgram} account balance read — the standard gated call.` },
   { name: 'get_transactions', kind: 'read', lesson: 'Booking and miles history read.' },
   { name: 'show_mortgage', kind: 'read', lesson: 'Loyalty-statement lookup: a less-common read that carries the same delegated proof (UC33).' },
   { name: 'create_wire_transfer', kind: 'write', lesson: 'Premium-only refund payout: Standard tier is denied before the amount is even read.' },
@@ -38,7 +39,7 @@ export const FACTS = [
 
 export const SCENARIOS = [
   {
-    id: 'uc1', ucId: 'UC1', track: 'foundations', title: 'UC1: consent mints act={agent} — the SkyMiles balance read permits',
+    id: 'uc1', ucId: 'UC1', track: 'foundations', title: `UC1: consent mints act={agent} — the ${AIRLINE.loyaltyProgram} balance read permits`,
     user: 'demoUser', actor: 'demo-agent', tool: 'get_balance', amount: null,
     expected: 'PERMIT',
     lesson: 'One consent, one delegated token: sub is the user, act={demo-agent} names the actor. Every action traces to a real human.',
@@ -107,7 +108,7 @@ export const SCENARIOS = [
     id: 'uc33-mortgage', ucId: 'UC33', track: 'foundations', title: 'UC33: My loyalty statement — the proof travels with every tool',
     user: 'demoUser', actor: 'demo-agent', tool: 'show_mortgage', amount: null,
     expected: 'PERMIT',
-    lesson: 'The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday SkyMiles balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows.',
+    lesson: `The identical RFC 8693 chain (sub is the human, act={demo-agent}) authorizes a loyalty-statement lookup, not just the everyday ${AIRLINE.loyaltyProgram} balance read: delegated-access proof is not special-cased per tool, so the attribution coverage does not shrink as the tool surface grows.`,
   },
   {
     id: 'uc34-patterns', ucId: 'UC34', track: 'foundations', title: 'UC34: Spot unusual patterns — reasoning rides the same rails',

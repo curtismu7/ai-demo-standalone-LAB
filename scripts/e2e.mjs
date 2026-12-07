@@ -17,6 +17,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { AIRLINE, findRetiredNames } from '../server/src/brand/airlineBrand.js';
 import { startFakePingOne, USER_CLIENT_ID, USER_CLIENT_SECRET, DEMO_USERNAME, DEMO_PASSWORD, ENV_ID } from '../server/test/fakePingone.js';
 
 const require = createRequire(import.meta.url);
@@ -91,6 +92,9 @@ try {
     check(await page.evaluate(() => document.querySelectorAll('[data-testid="banner"], [data-testid="sim-banner"], .banner').length === 0), `${tag} the old simulation banner is gone`);
     await page.getByTestId('mode-modal-ok').click();
     check((await page.getByTestId('mode-modal').count()) === 0, `${tag} Got it closes the modal`);
+    const renderedBrand = await page.locator('body').innerText();
+    check(renderedBrand.includes(AIRLINE.name), `${tag} the rendered default page shows the shared airline name`);
+    check(findRetiredNames(renderedBrand).length === 0, `${tag} the rendered default page has no retired airline name`);
     await page.reload();
     await page.locator('header').first().waitFor();
     await page.waitForLoadState('networkidle'); // the modal appears only once /api/info has answered

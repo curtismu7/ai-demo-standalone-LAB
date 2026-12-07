@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, fireEvent, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import DashboardPage, { StepTiles, PlanSection, EvidenceSection, ProductsSection, TalkTrackSection } from "./DashboardPage";
 import ChatPanel from "../chat-agent/ChatPanel.jsx";
+import { AIRLINE } from "../../../server/src/brand/airlineBrand.js";
 
 vi.mock("../api", () => ({
   assistantTurn: vi.fn(),
@@ -405,8 +406,8 @@ describe("DashboardPage shared chat migration", () => {
 
 describe("DashboardPage", () => {
   it("names the airline from the story cast, and falls back to a plain airline when the story has none", async () => {
-    const { unmount } = render(<DashboardPage story={{ ...STORY, cast: { castBrand: "AirGuard Airlines" } }} />);
-    expect(screen.getByTestId("dash-brand").textContent).toContain("Ask the AirGuard Airlines agent");
+    const { unmount } = render(<DashboardPage story={{ ...STORY, cast: { castBrand: AIRLINE.name } }} />);
+    expect(screen.getByTestId("dash-brand").textContent).toContain(`Ask the ${AIRLINE.name} agent`);
     await waitFor(() => expect(screen.getByTestId("chat-note").textContent).toContain("existing scenario executor"));
     unmount();
     render(<DashboardPage story={STORY} />);
