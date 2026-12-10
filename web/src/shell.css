@@ -44,22 +44,8 @@ code { font-family: var(--font-mono); font-size: var(--font-size-2xs); }
 main h1 { margin: 12px 0 4px; font-size: var(--font-size-xl); }
 
 /* ===== 1. App shell (pattern P1) ===== */
-.shell-bar { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; padding: 0.65rem 1.25rem; background: var(--box-dark, var(--th-bg-page-dk)); color: var(--on-box); border-bottom: 3px solid transparent; border-image: var(--accent-gradient) 1; margin: 0 -16px; }
-.shell-brand  { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 700; letter-spacing: 0.02em; }
-.shell-logo { width: 1.9rem; height: 1.9rem; border-radius: 4px; }
-.shell-nav { display: flex; gap: 0.25rem; flex: 1; flex-wrap: wrap; }
-.shell-nav a { padding: 0.3rem 0.75rem; border-radius: 999px; color: var(--on-box); border: 1px solid transparent; text-decoration: none; font-size: 0.85rem; font-weight: 500; }
-.shell-nav a:hover { border-color: var(--on-box); }
-.shell-nav a:focus-visible { outline: 2px solid var(--shell-focus); outline-offset: 2px; }
-.shell-nav a[aria-current="page"] { background: var(--accent-gradient); color: var(--on-accent); font-weight: 600; }
-.shell-right { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.85rem; }
-.shell-right button { color: var(--on-box); background: var(--box-dark, var(--th-bg-page-dk)); border: 1px solid var(--on-box); }
-.shell-right button:hover:not(:disabled) { background: var(--box-dark, var(--th-bg-page-dk)); filter: brightness(1.3); }
-.shell-right button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--on-accent-border); }
-.shell-right button:disabled { opacity: 0.7; }
-.shell-badge { padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--accent-gradient); color: var(--on-accent); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.shell-bar .seg { margin: 0; flex-wrap: nowrap; }
-@media (max-width: 600px) { .shell-bar { gap: 0.75rem; padding: 0.6rem 1rem; } .shell-nav { order: 3; flex-basis: 100%; } }
+/* The canonical ShellBar and its responsive navigation are styled by shared kits. */
+
 
 /* Panels (the shared card pattern, on this lab's tokens) */
 .panel { border: 1px solid var(--border); border-top: 3px solid var(--accent); background: var(--surface); border-radius: var(--radius-lg); padding: 12px 14px; min-width: 0; }

@@ -175,17 +175,19 @@ try {
       await page.getByTestId('sheet-theme-dark').click();
       check(await page.evaluate(() => document.documentElement.dataset.theme === 'dark'), `${tag} the Menu sheet changes the theme`);
       await page.getByTestId('sheet-theme-light').click();
-      await page.getByRole('button', { name: 'A+, larger text' }).click();
-      check(await page.evaluate(() => document.documentElement.style.getPropertyValue('--fs') === '18px'), `${tag} A+ scales the root text`);
-      await page.getByRole('button', { name: 'A−, smaller text' }).click();
+      await page.getByTestId('sheet-font-L').click();
+      check(await page.evaluate(() => document.documentElement.style.getPropertyValue('--fs') === '18px'), `${tag} Large scales the root text`);
+      check(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize === '18px'), `${tag} Large computes 18px root text`);
+      await page.getByTestId('sheet-font-M').click();
       await page.keyboard.press('Escape');
     } else {
       await page.getByTestId('view-menu').click();
       await page.getByTestId('view-pop').waitFor();
       check(await page.getByTestId('view-pop').isVisible(), `${tag} the single View menu opens`);
-      await page.getByRole('button', { name: 'A+, larger text' }).click();
-      check(await page.evaluate(() => document.documentElement.style.getPropertyValue('--fs') === '18px'), `${tag} A+ scales the root text`);
-      await page.getByRole('button', { name: 'A−, smaller text' }).click();
+      await page.getByTestId('view-font-L').click();
+      check(await page.evaluate(() => document.documentElement.style.getPropertyValue('--fs') === '18px'), `${tag} Large scales the root text`);
+      check(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize === '18px'), `${tag} Large computes 18px root text`);
+      await page.getByTestId('view-font-M').click();
       await page.keyboard.press('Escape');
       check(await page.getByTestId('view-pop').count() === 0, `${tag} Escape closes the View menu`);
     }

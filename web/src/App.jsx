@@ -3,7 +3,8 @@ import PolicyGate from "./components/PolicyGate";
 import DiagramTab from "./components/DiagramTab";
 import TalkTrack from "./components/TalkTrack";
 import ReturnLink from "./return-link/ReturnLink.jsx";
-import ShellBar from "./shell/ShellBar.jsx";
+import AppControls from "./shell/ShellBar.jsx";
+import VerifyMark from "./components/VerifyMark.jsx";
 import ModeModal from "./mode-modal/ModeModal.jsx";
 import WelcomePage from "./pages/WelcomePage.jsx";
 import ObservabilityPage from "./pages/ObservabilityPage.jsx";
@@ -16,12 +17,12 @@ import { scenarioFor } from "./handoffMap";
 import { takeReturn } from "./returned";
 import { getJson, resetWorkspace } from "./api";
 export const ROUTES = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "use-cases", label: "Use Cases" },
-  { id: "observability", label: "Observability" },
-  { id: "guide", label: "Guide" },
-  { id: "welcome", label: "Welcome" },
-  { id: "airline", label: "Airline" },
+  { id: "dashboard", href: "#/dashboard", label: "Dashboard" },
+  { id: "use-cases", href: "#/use-cases", label: "Use Cases" },
+  { id: "observability", href: "#/observability", label: "Observability" },
+  { id: "guide", href: "#/guide", label: "Guide" },
+  { id: "welcome", href: "#/welcome", label: "Welcome" },
+  { id: "airline", href: "#/airline", label: "Airline" },
 ];
 const DIAGRAM_ROUTE = "diagram"; // the stage-1 diagram view stays reachable under #/diagram (noted in the P1 PR)
 
@@ -111,10 +112,8 @@ export default function App() {
   return (
     <div className={`app${presenter ? " app--presenter" : ""}`}>
       <a className="skip" href="#main">Skip to content</a>
-      <ShellBar route={route} onReset={reset} presenter={presenter} onTogglePresenter={() => setPresenter((v) => !v)} talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v), talk: story?.talkTrack ?? [] }} onModeChange={setModeInfo}>
-        <ReturnLink app="ai-demo-standalone" variant="header" />
-      </ShellBar>
-      <div className="account-row"><AccountChip /></div>
+      <AppControls route={route} onReset={reset} presenter={presenter} onTogglePresenter={() => setPresenter((v) => !v)} talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v), talk: story?.talkTrack ?? [] }} onModeChange={setModeInfo} />
+      <div className="account-row"><ReturnLink app="ai-demo-standalone" variant="header" /><VerifyMark id="ai-demo-standalone" /><AccountChip /></div>
       <main id="main" tabIndex={-1}>
         <ReturnLink app="ai-demo-standalone" />
         <p className="sr-only" role="status" aria-live="polite" data-testid="reset-message">{resetMsg}</p>

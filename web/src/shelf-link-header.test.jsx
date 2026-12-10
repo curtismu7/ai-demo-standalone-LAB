@@ -43,7 +43,7 @@ describe("Shelf link in the header", () => {
     const link = await bar.findByRole("link", { name: "Shelf" });
     expect(link).toHaveAttribute("href", "https://shelf.example:8443/demo-shelf");
     expect(link).toHaveAttribute("target", "_blank");
-    expect(within(document.querySelector("header")).getAllByRole("link", { name: "Shelf" })).toHaveLength(1);
+    expect(within(document.querySelector("header")).getByTestId("shelf-link")).toBe(link);
   });
 
   it("without a shelf URL there is no link, never a broken one", async () => {

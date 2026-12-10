@@ -1,7 +1,7 @@
 // P7 hardening: the 375px pass as a test. jsdom has no layout engine, so this asserts the
 // CSS contract instead of pixels: no stylesheet may set a fixed min-width or width greater
 // than 375px on a layout container (the widths that cause horizontal scroll on a phone),
-// and the small-screen rules that stack the shell bar, the run-log table and the composer
+// and the canonical compact-menu rules, the run-log table and the composer
 // must exist. The real 375px overflow numbers come from scripts/e2e.mjs (real Chromium).
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -21,11 +21,12 @@ describe("375px CSS contract (P7)", () => {
       }
     }
   });
-  it("the shell bar wraps and the nav drops to its own row on small screens", () => {
-    const shell = cssOf("src/shell.css");
-    expect(shell).toContain(".shell-bar { display: flex");
-    expect(shell).toContain("flex-wrap: wrap");
-    expect(shell).toMatch(/@media \(max-width: 600px\) \{[^@]*\.shell-nav \{ order: 3; flex-basis: 100%/);
+  it("the canonical shell exposes its compact menu instead of wrapping the desktop nav", () => {
+    const menu = cssOf("src/top-menu/top-menu.css");
+    expect(menu).toContain("@container shell (max-width: 899px)");
+    expect(menu).toContain(".shell-bar--std .shell-bar__nav { display: none; }");
+    expect(menu).toContain(".shell-bar--std.shell-bar--nav .tbtn.shell__menu { display: inline-flex; }");
+    expect(menu).toContain(".shell-bar--std .shell-bar__in");
   });
   it("the run-log table, the stepper tiles and the composer input stack at 480px", () => {
     const app = cssOf("src/app.css");
