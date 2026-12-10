@@ -192,9 +192,8 @@ button { font-weight: 600; letter-spacing: 0.01em; }
 .dashboard-page > section { border-top: 3px solid var(--th-border); padding-top: 10px; }
 .dashboard-page > section h2 { margin-top: 0; }
 
-/* The Real-is-reserved message: visible under the shell bar, auto-dismisses */
-.mode-msg { position: absolute; top: 100%; right: 16px; z-index: 40; margin: 6px 0 0; padding: 8px 14px; border: 1px solid var(--th-status-warning); border-radius: var(--radius-md); background: var(--th-status-warning-bg); color: var(--th-status-warning-text); font-size: var(--font-size-sm); font-weight: 600; box-shadow: 0 2px 8px var(--appx-c0); }
-.shell-bar { position: relative; }
+/* The Real-is-reserved message: visible below the native menu. */
+.mode-msg { margin: 6px 0 0 auto; width: fit-content; padding: 8px 14px; border: 1px solid var(--th-status-warning); border-radius: var(--radius-md); background: var(--th-status-warning-bg); color: var(--th-status-warning-text); font-size: var(--font-size-sm); font-weight: 600; box-shadow: 0 2px 8px var(--appx-c0); }
 
 /* P7 a11y: the skip link is visually hidden until focused */
 a.skip { position: absolute; left: -9999px; top: 0; background: var(--accent, var(--css-app-c0)); color: var(--on-accent); padding: 8px 16px; border-radius: 0 0 8px 0; z-index: 1001; }

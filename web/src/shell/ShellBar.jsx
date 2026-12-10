@@ -1,25 +1,16 @@
 import { useEffect, useState } from "react";
 import { setMode, getInfo } from "../api";
-import TopMenu, { applyFontSize } from "../top-menu/TopMenu.jsx";
+import ShellBar from "../top-menu/ShellBar.jsx";
+import { applyFontSize } from "../top-menu/TopMenu.jsx";
 import HelpDialog from "../help-dialog/HelpDialog.jsx";
 import { HELP_SECTIONS } from "../helpContent";
 import TalkTrackDialog from "../talk-track/TalkTrackDialog.jsx";
-import VerifyMark from "../components/VerifyMark.jsx";
-import ShelfLink from "../components/ShelfLink.jsx";
-
-const ROUTES = [
-  { id: "dashboard", href: "#/dashboard", label: "Dashboard" },
-  { id: "use-cases", href: "#/use-cases", label: "Use Cases" },
-  { id: "observability", href: "#/observability", label: "Observability" },
-  { id: "guide", href: "#/guide", label: "Guide" },
-  { id: "welcome", href: "#/welcome", label: "Welcome" },
-  { id: "airline", href: "#/airline", label: "Airline" },
-];
+import { ROUTES } from "../App.jsx";
 const THEMES = ["auto", "light", "dark"];
 const SIZES = ["S", "M", "L"];
 
-// ui-pattern: allow P3 the wide catalog frame is this lab's shipped layout until the P2 dashboard rebuild
-export default function ShellBar({ route, onReset, presenter = false, onTogglePresenter, talkTrack, onModeChange, children }) {
+// Owns mode/theme state and dialogs; the canonical kit renders the menu and its navigation.
+export default function AppControls({ route, onReset, presenter = false, onTogglePresenter, talkTrack, onModeChange }) {
   const [theme, setTheme] = useState(() => {
     try { const t = document.documentElement.dataset.theme; return ["auto", "light", "dark"].includes(t) ? t : "auto"; } catch { return "auto"; }
   });
@@ -57,36 +48,24 @@ export default function ShellBar({ route, onReset, presenter = false, onTogglePr
   };
 
   return (
-    <header className="shell-bar">
-      <span className="shell-brand">
-        <img className="shell-logo" src="/ping-logo.png" alt="Ping Identity" width="30" height="30" />
-        <span aria-hidden="true">✈</span>
-        AI Demo <span className="shell-badge" data-testid="mock-badge">{mode === "real" ? "REAL TOKENS" : "MOCK"}</span>
-      </span>
-      <nav className="shell-nav" aria-label="Sections">
-        {ROUTES.map((r) => (
-          <a key={r.id} href={r.href} data-testid={`nav-${r.id}`} aria-current={route === r.id ? "page" : undefined}>{r.label}</a>
-        ))}
-      </nav>
-      <span className="shell-right">
-        <TopMenu
-          mode={{ value: mode === "real" ? "real" : "mock", onChange: pickMode, realAvailable, realHint: "Real mode is not configured for this lab" }}
-          theme={{ value: theme, onChange: setTheme }}
-          fontSize={{ value: fontStep, onChange: setFontStep }}
-          present={onTogglePresenter ? { active: presenter, onToggle: onTogglePresenter, label: "Presenter" } : undefined}
-          talkTrack={talkTrack}
-          help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
-          version={null}
-          onReset={onReset}
-          extra={<VerifyMark id="ai-demo-standalone" />}
-        >
-          <ShelfLink />
-          {children}
-        </TopMenu>
+    <>
+      <ShellBar
+        brand={{ mark: "AI", name: "AI Demo", href: "#/dashboard" }}
+        nav={{ items: ROUTES, current: route }}
+        mode={{ value: mode === "real" ? "real" : "mock", onChange: pickMode, realAvailable, realHint: "Real mode is not configured for this lab" }}
+        theme={{ value: theme, onChange: setTheme }}
+        fontSize={{ value: fontStep, onChange: setFontStep }}
+        present={onTogglePresenter ? { active: presenter, onToggle: onTogglePresenter, label: "Presenter" } : undefined}
+        talkTrack={talkTrack}
+        help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
+        version={null}
+        onReset={onReset}
+        shelf
+      />
+
+      {modeMsg && <p className="mode-msg" role="status" data-testid="mode-msg">{modeMsg}</p>}
       <TalkTrackDialog isOpen={talkTrack?.active} onClose={talkTrack?.onToggle} talk={talkTrack?.talk ?? []} />
       <HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/ai-demo-standalone-LAB#readme" />
-      </span>
-      {modeMsg && <p className="mode-msg" role="status" data-testid="mode-msg">{modeMsg}</p>}
-    </header>
+    </>
   );
 }

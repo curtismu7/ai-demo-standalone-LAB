@@ -38,10 +38,11 @@ describe("ShellBar", () => {
     }
   });
 
-  it("shows the brand with a MOCK badge", async () => {
+  it("shows the brand with the native Mock selection", async () => {
     render(<App />);
-    expect(screen.getByTestId("mock-badge").textContent).toBe("MOCK");
-    expect(screen.getByText("AI Demo")).toBeTruthy();
+    expect(screen.getByTestId("mode-mock")).toHaveTextContent("Mock");
+    expect(screen.getByText("AI Demo")).toHaveClass("shell-brand__name");
+    expect(screen.getByTestId("shell-bar")).toHaveClass("shell-bar--std", "shell-bar--nav");
     await screen.findByTestId("chat-panel");
   });
 
@@ -55,7 +56,7 @@ describe("ShellBar", () => {
 
   it("Mock is the default selection from the server's answer", async () => {
     render(<App />);
-    expect(screen.getByTestId("mock-badge").textContent).toBe("MOCK");
+    expect(screen.getByTestId("mode-mock")).toHaveTextContent("Mock");
     expect(screen.getByText("AI Demo")).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true"));
     await screen.findByTestId("chat-panel");
@@ -187,8 +188,8 @@ describe("review integration: mode and Reset own the dashboard session", () => {
     await user.type(screen.getByTestId("chat-input"), "turn before reset");
     await user.click(screen.getByTestId("chat-send"));
     await screen.findByTestId("chat-busy");
-    await user.click(screen.getByRole("button", { name: "Reset" }));
-    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await user.click(screen.getByRole("button", { name: "Reset the lab" }));
+    await user.click(screen.getByRole("button", { name: "Reset the lab" }));
     expect(screen.getByTestId("chat-input")).toBeDisabled();
     await act(async () => answerTurn({ ok: true, body: { run: { decision: "PERMIT", reason: "stale run" }, reply: { text: "stale after reset" } } }));
     expect(screen.queryByText("stale after reset")).toBeNull();
@@ -211,7 +212,7 @@ describe("review integration: mode and Reset own the dashboard session", () => {
     await user.type(screen.getByTestId("chat-input"), "keep this turn");
     await user.click(screen.getByTestId("chat-send"));
     await screen.findByText("keep this reply");
-    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await user.click(screen.getByRole("button", { name: "Reset the lab" }));
     await waitFor(() => expect(screen.getByTestId("reset-message")).toHaveTextContent(/failed.*not cleared/i));
     expect(screen.getByText("keep this reply")).toBeInTheDocument();
     expect(screen.getByTestId("evidence-decision")).toHaveTextContent("PERMIT");

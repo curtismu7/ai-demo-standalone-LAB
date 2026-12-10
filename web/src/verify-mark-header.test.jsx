@@ -31,15 +31,17 @@ function withShelf(payload) {
   return calls;
 }
 
-describe("verification mark in the header", () => {
+describe("verification mark below the menu", () => {
   it("shows this lab's own mark (ai-demo-standalone), with the note as its tooltip, and no other lab's", async () => {
     const calls = withShelf({ shelfUrl: "http://shelf.example", demos: [{ id: "other-lab", verification: mark("in-progress", "In progress") }, { id: "ai-demo-standalone", verification: mark("verified", "Verified", { note: "All 31 in-app use cases run on the mock" }) }] });
     render(<App />);
-    const bar = within(await screen.findByTestId("top-menu"));
-    expect(await bar.findByText("Verified")).toBeInTheDocument();
-    expect(bar.queryByText("In progress")).toBeNull();
+    await screen.findByTestId("top-menu");
+    const row = within(document.querySelector(".account-row"));
+    expect(await row.findByText("Verified")).toBeInTheDocument();
+    expect(row.queryByText("In progress")).toBeNull();
     expect(document.querySelectorAll(".verify")).toHaveLength(1);
-    expect(bar.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("All 31 in-app use cases run on the mock"));
+    expect(document.querySelector("header .verify")).toBeNull();
+    expect(row.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("All 31 in-app use cases run on the mock"));
     expect(calls).toContain("/api/shelf");
   });
 
